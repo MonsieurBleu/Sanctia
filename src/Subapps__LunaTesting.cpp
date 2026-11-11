@@ -1,18 +1,14 @@
 #include <Subapps.hpp>
 #include "App.hpp"
-#include "Constants.hpp"
 #include "EnvironementGenerator.hpp"
-#include "Flags.hpp"
 #include <SanctiaEntity.hpp>
 #include "GameGlobals.hpp"
 #include "JoltIntegration/PhysicsCommons.hpp"
 #include "Navigation/NavMesh.hpp"
 #include "PlayerController2.hpp"
-#include "Scripting/ScriptInstance.hpp"
 #include "Timer.hpp"
 #include <AssetManager.hpp>
 #include <EntityBlueprint.hpp>
-#include "Game.hpp"
 
 #include <Blueprint/EngineBlueprintUI.hpp>
 
@@ -49,6 +45,9 @@ Apps::LunaTesting::LunaTesting() : SubApps("Luna Testing")
     inputs.push_back(&
         InputManager::addEventInput(
         "debug navmesh build pass", GLFW_KEY_F8, 0, GLFW_PRESS, [&]() { 
+            if (!GG::playerEntity || !GG::playerEntity->has<AgentNavigation>())
+                return;
+
             const int slot = VulpineNav::NavMesh::FindAgentSlot(GG::playerEntity->comp<AgentNavigation>().profile);
             static u32 stage = 0;
             VulpineNav::NavMesh::DebugDrawBuildStage<DrawLines::Line>(*GG::draw, prevPlayerPosition, stage, slot);        
@@ -226,7 +225,7 @@ void TestLogicBlocks()
     // // std::cout << testStr << std::endl;
 }
 
-constexpr size_t N_OBJECT = 100;
+constexpr size_t N_OBJECT = 5;
 
 EntityRef testParent = nullptr;
 
@@ -299,6 +298,15 @@ void Apps::LunaTesting::init()
     JoltVulpine::enablePhysics = true;
     globals.simulationTime.resume();
 
+    WorldEnvironementGenerator::init();
+    WorldEnvironementGenerator::reGenerate(vec2(-2048), vec2(2048));
+
+    GrassGenerator::init();
+    GrassGenerator::active = true;
+    
+    WaterGenerator::init();
+    WaterGenerator::generate();
+
 
     // testRecast();
     // TestNavMeshInit();
@@ -312,7 +320,6 @@ void Apps::LunaTesting::update()
 {
     // VulpineNav::NavMesh::DebugDrawTileInstanced(256.0f, 0.0f, true, false);
 
-    float dt = globals.simulationTime.getDelta();
 
     // static std::vector<DrawBoxes::Box> boxes(N_OBJECT);
     // for (int i = 0; i < N_OBJECT; i++)
@@ -331,56 +338,20 @@ void Apps::LunaTesting::update()
     if (globals.getController() == &playerControl && GG::playerEntity)
         prevPlayerPosition = GG::playerEntity->comp<State3D>().position;
 
-    int count = 0;
-    System<AgentNavigation, State3D, Movement>([&](Entity& entity, AgentNavigation& nav, State3D& state3D, Movement& mov)
+    float playerRadius = VulpineNav::NavServer::AgentProfile::Humanoid.radius;
+    if (GG::playerEntity && GG::playerEntity->has<AgentNavigation>())
+        playerRadius = GG::playerEntity->comp<AgentNavigation>().profile.radius;
+
+    System<AgentNavigation, State3D>([&](Entity& entity, AgentNavigation& nav, State3D& state3D)
     {
-        // does that even work
         if (&entity == GG::playerEntity.get()) return;
 
         nav.goal = prevPlayerPosition;
         nav.hasGoal = true;
+        nav.goalRadius = playerRadius + nav.profile.radius;
+        nav.moveSpeed = 10.0f;
 
-        constexpr float moveSpeed = 10.0f;
-
-        vec2 move = nav.detail.moveDirection * (dt * moveSpeed);
-
-        if (distance(state3D.position, prevPlayerPosition) < 1.f)
-        {
-            mov.look.goal = prevPlayerPosition;
-            mov.speed.goal = 0;
-        }
-        else
-        {
-            if (entity.has<ComplexMovements>())
-            {
-                ComplexMovements& cpx = entity.comp<ComplexMovements>();
-                if (
-                      !cpx.climb.getCurrent() 
-                    && cpx.climb.timeSinceGoalMet() > 3.0 
-                    && cpx.closestSurface.y >= state3D.position.y + 0.5f)
-                {
-                    cpx.climb.setGoal(true);
-                }
-            }
-
-            if (VulpineNav::NavServer::CanWalkStraight(state3D.position, prevPlayerPosition, nav.profile))
-            {
-                mov.direction.goal = normalize(prevPlayerPosition - state3D.position);
-                mov.look.current = prevPlayerPosition;
-                mov.speed.goal = moveSpeed;
-            }
-            else if (length(move) > 0)
-            {
-                mov.direction.goal = vec3(move.x, 0, move.y);
-                mov.look.current = vec3(move.x, 0, move.y);
-                mov.speed.goal = moveSpeed;
-            }
-        }
-        
-        // GG::draw->drawBox(state3D.position - vec3(0.5), state3D.position + vec3(0.5), 0.0f, ModelState3D(), "#ff00ff"_rgb);
-        DebugDrawAgentNavigation<DrawLines::Line>(*GG::draw, nav, state3D.position);
-
-        count++;
+        // DebugDrawAgentNavigation<DrawLines::Line>(*GG::draw, nav, state3D.position);
     });
 
     static auto profile = GG::playerEntity->comp<AgentNavigation>().profile;
@@ -411,6 +382,9 @@ void Apps::LunaTesting::clean()
 
     GrassGenerator::active = false;
     WaterGenerator::clear();
+
+    WorldEnvironementGenerator::reset();
+    WorldEnvironementGenerator::clear();
 
     GG::sun->shadowCameraSize = vec2(0, 0);
 }

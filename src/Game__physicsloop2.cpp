@@ -30,12 +30,197 @@
 #include <Jolt/Physics/Collision/CastResult.h>
 
 #include <Jolt/Physics/Collision/ShapeCast.h>
+#include <Jolt/Physics/Body/BodyLock.h>
+
+#include <unordered_map>
+
+#include "Navigation/NavServer.hpp"
+#include "JoltIntegration/ClimbProbe.hpp"
 
 // JPH::AssertFailedFunction JPH::AssertFailed;
 
-bool JoltVulpine::quitThread = false;
+namespace
+{
+// what the climb probe may climb onto: not ourselves, nothing dynamic
+class ClimbSurfaceFilter final : public JPH::BodyFilter
+{
+public:
+    explicit ClimbSurfaceFilter(JPH::BodyID self) : mSelf(self) {}
 
-void Game::physicsLoop2()
+    bool ShouldCollide(const JPH::BodyID& id) const override { return id != mSelf; }
+
+    bool ShouldCollideLocked(const JPH::Body& body) const override
+    {
+        if (body.GetMotionType() == JPH::EMotionType::Dynamic)
+            return false;
+        Entity* entity = (Entity*)body.GetUserData();
+        return !(entity && entity->has<DynamicState3D>());
+    }
+
+private:
+    JPH::BodyID mSelf;
+};
+
+class ClimbObstacleFilter final : public JPH::BodyFilter
+{
+public:
+    explicit ClimbObstacleFilter(JPH::BodyID self) : mSelf(self) {}
+
+    bool ShouldCollide(const JPH::BodyID& id) const override { return id != mSelf; }
+    bool ShouldCollideLocked(const JPH::Body& body) const override { return body.GetMotionType() != JPH::EMotionType::Dynamic; }
+
+private:
+    JPH::BodyID mSelf;
+};
+
+constexpr float kStepProbeLow    = 0.05f;
+constexpr float kStepMinHeight   = 0.03f;
+constexpr float kStepReachMargin = 0.15f;
+constexpr float kWalkableNormalY = 0.70f;
+constexpr float kStepRiseTime    = 0.12f; // seconds for a full-height step
+constexpr float kStepTimeout     = 0.3f;
+
+struct StepState
+{
+    float targetY;
+    float timeLeft;
+    uint64_t lastTick;
+};
+
+// physics thread only, keyed by BodyID index + sequence number
+std::unordered_map<uint32_t, StepState> activeSteps;
+uint64_t stepTick = 0;
+
+// drops steps of bodies that weren't updated last tick (removed, or the entity lost its components)
+void pruneSteps()
+{
+    stepTick++;
+    for(auto it = activeSteps.begin(); it != activeSteps.end();)
+    {
+        if(it->second.lastTick + 1 < stepTick)
+            it = activeSteps.erase(it);
+        else
+            ++it;
+    }
+}
+
+// read lock instead of spinning on TryGetBody, which never returns for a removed body
+bool castEnvRay(vec3 origin, vec3 dirAndLength, JPH::BodyID exclude, float& outFraction, vec3& outNormal)
+{
+    JPH::RRayCast ray;
+    ray.mOrigin = Vvec3(origin);
+    ray.mDirection = Vvec3(dirAndLength);
+    JPH::RayCastResult result;
+
+    const bool hit = JoltVulpine::jPhysicsSystem->GetNarrowPhaseQuery().CastRay(
+        ray,
+        result,
+        JPH::BroadPhaseLayerFilter(),
+        JoltVulpine::EnvironementCollideFilter(),
+        JoltVulpine::BodyExcludeFilter(exclude)
+    );
+    if(!hit || result.mBodyID.IsInvalid())
+        return false;
+
+    JPH::BodyLockRead lock(JoltVulpine::jPhysicsSystem->GetBodyLockInterface(), result.mBodyID);
+    if(!lock.Succeeded())
+        return false;
+
+    outFraction = result.mFraction;
+    outNormal = vec3(Vvec3(lock.GetBody().GetWorldSpaceSurfaceNormal(result.mSubShapeID2, ray.GetPointOnRay(result.mFraction))));
+    return true;
+}
+
+// height of a step in front of the body, 0 if there's none
+float findStep(JPH::BodyInterface& bi, JPH::BodyID body, vec3 moveDir)
+{
+    const float maxStep = VulpineNav::NavServer::kHumanoidStepHeight;
+
+    vec2 dir2(moveDir.x, moveDir.z);
+    const float dirLen = length(dir2);
+    if(dirLen < 0.1f)
+        return 0.f;
+    const vec3 fwd(dir2.x / dirLen, 0.f, dir2.y / dirLen);
+
+    const vec3 feet = vec3(Vvec3(bi.GetPosition(body)));
+    const JPH::Vec3 extent = bi.GetShape(body)->GetLocalBounds().GetExtent();
+    const float radius = max(extent.GetX(), extent.GetZ());
+    const float height = extent.GetY() * 2.f;
+    const float reach = radius + kStepReachMargin;
+    const float probeTopY = maxStep + 0.05f;
+
+    float t = 0.f, tOther = 0.f;
+    vec3 n(0.f), nOther(0.f);
+
+    // steep and low in front & clear just above step height (otherwise it's a wall)
+    if(!castEnvRay(feet + vec3(0, kStepProbeLow, 0), fwd * reach, body, t, n) || n.y > kWalkableNormalY)
+        return 0.f;
+    if(castEnvRay(feet + vec3(0, probeTopY, 0), fwd * reach, body, tOther, nOther))
+        return 0.f;
+
+    const vec3 downOrigin = feet + fwd * (t * reach + 0.1f) + vec3(0, probeTopY, 0);
+    if(!castEnvRay(downOrigin, vec3(0, -probeTopY, 0), body, tOther, nOther) || nOther.y < kWalkableNormalY)
+        return 0.f;
+
+    const float stepHeight = probeTopY * (1.f - tOther);
+    if(stepHeight < kStepMinHeight || stepHeight > maxStep)
+        return 0.f;
+
+    const vec3 stepTop(downOrigin.x, feet.y + stepHeight, downOrigin.z);
+    if(castEnvRay(stepTop + vec3(0, 0.02f, 0), vec3(0, height, 0), body, tOther, nOther))
+        return 0.f;
+
+    return stepHeight;
+}
+
+// vertical speed to apply this tick, 0 when the body isn't stepping.
+// keeps rising even if `grounded` flips mid-step, the ground ray only reaches 0.25m below the feet
+float updateStep(JPH::BodyInterface& bi, JPH::BodyID body, bool canStart, bool abort, vec3 moveDir, float dt)
+{
+    const uint32_t key = body.GetIndexAndSequenceNumber();
+    auto it = activeSteps.find(key);
+
+    if(abort)
+    {
+        if(it != activeSteps.end())
+            activeSteps.erase(it);
+        return 0.f;
+    }
+
+    const float feetY = vec3(Vvec3(bi.GetPosition(body))).y;
+
+    if(it == activeSteps.end())
+    {
+        if(!canStart)
+            return 0.f;
+        const float h = findStep(bi, body, moveDir);
+        if(h <= 0.f)
+            return 0.f;
+        it = activeSteps.emplace(key, StepState{feetY + h + 0.02f, kStepTimeout, stepTick}).first;
+    }
+
+    StepState& st = it->second;
+    st.lastTick = stepTick;
+    st.timeLeft -= dt;
+
+    const float remaining = st.targetY - feetY;
+    if(remaining <= 0.005f || st.timeLeft <= 0.f)
+    {
+        activeSteps.erase(it);
+        return 0.f;
+    }
+
+    // gravity is applied before the position update, so it has to be countered
+    const float riseSpeed = VulpineNav::NavServer::kHumanoidStepHeight / kStepRiseTime;
+    const float gravity = -JoltVulpine::jPhysicsSystem->GetGravity().GetY() * bi.GetGravityFactor(body);
+    return min(remaining / dt, riseSpeed) + gravity * dt;
+}
+
+bool isStepping(JPH::BodyID body) { return activeSteps.count(body.GetIndexAndSequenceNumber()) != 0; }
+
+} // namespace
+
+void Game::physicsLoop2(std::stop_token stop_token)
 {
     currentThreadID = JOLT_MAIN_THREAD_ID;
     JoltVulpine::physicsMutex.lock();
@@ -207,7 +392,7 @@ void Game::physicsLoop2()
     
 
 
-    while (!JoltVulpine::quitThread)
+    while (!stop_token.stop_requested())
     {   
         // WARNING_MESSAGE(&JoltVulpine::jPhysicsSystem)
         
@@ -431,166 +616,25 @@ void Game::physicsLoop2()
 
 
             /*
-                Testing for closest edge
+                Testing for a climbable surface ahead
             */
-            class ShapeCollector : public JPH::CastShapeCollector
-            {
-                public :
-                vec3 dir2D;
-                vec3 playerPos;
-                vec3 farestPoint;
-                float highestDistance = 0.f;
-                ComplexMovements *move;
-                JPH::BodyID playerBody;
-
-                virtual void AddHit(const ResultType &inResult) override
-                {
-                    if(playerBody == inResult.mBodyID2) return;
-
-                    JPH::Body *bodyptr = nullptr;
-                    while (!bodyptr) 
-                        bodyptr = JoltVulpine::jPhysicsSystem->GetBodyLockInterface().TryGetBody(inResult.mBodyID2);
-                    
-                    if (bodyptr->GetMotionType() == JPH::EMotionType::Dynamic) return;
-                    
-                    Entity* ptr = ((Entity*)bodyptr->GetUserData());
-                    if (ptr != nullptr && ptr->has<DynamicState3D>()) return;
-
-                    Vvec3 point = Vvec3(inResult.mContactPointOn2) + dir2D*0.0f + vec3(0, 0.0, 0);
-                    Vvec3 normal = bodyptr->GetWorldSpaceSurfaceNormal(inResult.mSubShapeID2, point);
-
-                    if(normal.y > 0.75)
-                    {
-                        float d = distance(playerPos, point);
-                        // if(d > highestDistance)
-                        if(point.y > farestPoint.y)
-                        {
-                            highestDistance = d;
-                            farestPoint = point;
-                        }
-                    }
-                };
-            };
-
-            ShapeCollector collector;
             vec3 dir2D = normalize(depl.look.current*vec3(1, 0, 1));
-            collector.dir2D = dir2D;
-            collector.playerPos = state.position;
-            collector.farestPoint = state.position;
-            collector.move = &move;
-            collector.playerBody = body;
-            Vvec3 direction = Vvec3(0, -2, 0);
-
-            Vvec3 extents = Vvec3(1.0, 0.25, 0.25);
-            static auto box = JPH::RotatedTranslatedShapeSettings(
-                Vvec3(-extents*vec3(1, 1, 0)),
-
-                JPH::QuatArg::sIdentity(), 
-                JPH::BoxShapeSettings(extents).Create().Get()
-
-                // Vquat(glm::eulerAngleXYZ(0.f, 0.f, radians(90.f))),
-                // JPH::CapsuleShapeSettings(extents.x, extents.z).Create().Get()
-            ).Create().Get();
-
-            Vvec3 pos = state.position + dir2D*extents.x;
-            ModelState3D s;
-            s.setPosition(pos - direction + dir2D*0.25f)
-             .setRotation(vec3(0, -atan2(dir2D.z, dir2D.x), 0))
-             .forceUpdate();
-
-            Jmat4 origin = JPH::Mat44(Vvec4(s.modelMatrix[0]), Vvec4(s.modelMatrix[1]), Vvec4(s.modelMatrix[2]), Vvec4(s.modelMatrix[3]));
-            
-            JPH::RShapeCast cast(
-                // interface.GetShape(body),
-                box,
-                Vvec3(1.0, 1, 1.0),
-                origin,
-                direction
-            );
-
-            JPH::ShapeCastSettings settings;
-            settings.SetBackFaceMode(JPH::EBackFaceMode::IgnoreBackFaces);
-
-            /// Comment from Jolt source code VVVVV
-            // Indicates if we want to shrink the shape by the convex radius and then expand it again. 
-            // This speeds up collision detection and gives a more accurate normal at the cost of a 
-            // more 'rounded' shape.
-            settings.mUseShrunkenShapeAndConvexRadius = true;
 
             JoltVulpine::EnvironementCollideFilter layerFilter;
             JoltVulpine::BodyExcludeFilter bodyFilter(body);
+            ClimbSurfaceFilter surfaceFilter(body);
+            ClimbObstacleFilter obstacleFilter(body);
 
-            JoltVulpine::jPhysicsSystem->GetNarrowPhaseQuery().CastShape(
-                cast, 
-                settings, 
-                Vvec3(0), //RVec3Arg inBaseOffset, 
-                collector,
-                {}, layerFilter, bodyFilter
-            );
+            const JoltVulpine::Climb::ProbeWorld climbWorld{
+                JoltVulpine::jPhysicsSystem->GetNarrowPhaseQuery(),
+                JoltVulpine::jPhysicsSystem->GetBodyLockInterface(),
+                layerFilter, surfaceFilter, obstacleFilter};
 
-            /* Checking if path between edge & player is unobstructed */
-            if(collector.farestPoint.y > state.position.y)
-            {
-                auto aabb = JoltVulpine::jPhysicsSystem->GetBodyInterface().GetShape(body)->GetWorldSpaceBounds(Vmat4(1), Vvec3(1));
-                float r = aabb.GetSize().GetX()*0.125f;
-                float h = aabb.GetSize().GetY();
-                float d = distance(state.position*vec3(1, 0, 1), collector.farestPoint*vec3(1, 0, 1));
+            const vec3 bodySize = vec3(Vvec3(interface.GetShape(body)->GetLocalBounds().GetSize()));
+            const JoltVulpine::Climb::ProbeResult climbProbe = JoltVulpine::Climb::Probe(
+                climbWorld, state.position, dir2D, bodySize, depl.grounded.get());
 
-                static auto box2 = JPH::RotatedTranslatedShapeSettings(
-                    // Vvec3(vec3(-r-d/2.f, h/2.f, 0.f)),
-                    Vvec3(0),
-                    JPH::Quat::sIdentity(),
-                    JPH::BoxShapeSettings(Vvec3(0.5f*vec3(d + 4.f*r, h, r))).Create().Get()
-                ).Create().Get();
-
-                ModelState3D s2;
-                s2  .setPosition(collector.farestPoint - dir2D*(r+d/2.f) + vec3(0,  h/2.f + 0.25f, 0))
-                    .setRotation(vec3(0, -atan2(dir2D.z, dir2D.x), 0))
-                    .forceUpdate();
-                Jmat4 t = JPH::Mat44(Vvec4(s2.modelMatrix[0]), Vvec4(s2.modelMatrix[1]), Vvec4(s2.modelMatrix[2]), Vvec4(s2.modelMatrix[3]));
-
-                // GG::draw->drawBox(
-                //     Vvec3(box2->GetWorldSpaceBounds(t, Vvec3(1)).mMin), 
-                //     Vvec3(box2->GetWorldSpaceBounds(t, Vvec3(1)).mMax)
-                //     , 0.01f, 
-                //     // s2, 
-                //     ModelState3D(),
-                //     vec3(0, 1, 1)
-                // );
-                
-                JPH::CollideShapeSettings settings2;
-
-                class AnyCollide : public JPH::CollideShapeCollector
-                {
-                    public :
-                    bool anyHit = false;
-                    virtual void AddHit(const ResultType &inResult) override 
-                    {
-                        anyHit = true;
-
-                        // GG::draw->drawBox(
-                        //     Vvec3(inResult.mContactPointOn2)-0.25f,
-                        //     Vvec3(inResult.mContactPointOn2)+0.25f
-                        // );
-                    };
-                };
-
-                AnyCollide collector2;
-                JoltVulpine::jPhysicsSystem->GetNarrowPhaseQuery().CollideShape(
-                    box2, Vvec3(1), t, settings2, Vvec3(0), collector2, {}, layerFilter, bodyFilter
-                );
-
-                if(collector2.anyHit)
-                    move.closestSurface = state.position;
-                else
-                    move.closestSurface = collector.farestPoint;
-
-                // NOTIF_MESSAGE(PRINTVAR(r), PRINTVAR(h), PRINTVAR(d), PRINTVAR(collector2.anyHit))
-            }
-            else
-            {
-                move.closestSurface = state.position;
-            }
+            move.closestSurface = climbProbe.found ? climbProbe.surface : state.position;
 
             /*
                 Testing for closest wall
@@ -603,7 +647,6 @@ void Game::physicsLoop2()
                 diag, diag*Vvec3(-1, 0, 1), diag*Vvec3(1, 0, -1), diag*Vvec3(-1, 0, -1)  
             };
             Vvec3 closestWall = state.position;
-            Vvec3 closestEdge = move.closestSurface;
             float closestWallDistance = 1e6;
             // bool frontFacing = true;
 
@@ -625,11 +668,13 @@ void Game::physicsLoop2()
 
                 if(hit && !result.mBodyID.IsInvalid())
                 {
-                    JPH::Body *bodyptr = nullptr;
-                    while (!bodyptr) 
-                        bodyptr = JoltVulpine::jPhysicsSystem->GetBodyLockInterface().TryGetBody(result.mBodyID);
-                    
-                    const Vvec3 normal = bodyptr->GetWorldSpaceSurfaceNormal(result.mSubShapeID2, ray.GetPointOnRay(result.mFraction));
+                    Vvec3 normal(0, 1, 0);
+                    {
+                        JPH::BodyLockRead lock(JoltVulpine::jPhysicsSystem->GetBodyLockInterface(), result.mBodyID);
+                        if(!lock.Succeeded())
+                            continue;
+                        normal = lock.GetBody().GetWorldSpaceSurfaceNormal(result.mSubShapeID2, ray.GetPointOnRay(result.mFraction));
+                    }
 
                     // WARNING_MESSAGE(normal.y)
 
@@ -646,82 +691,25 @@ void Game::physicsLoop2()
             }
 
             /*
-                Determining precise climbing positions, normal and type
+                Climbing positions, normal and type
             */
             move.closestWall = state.position;
 
-            Vvec3 edgeNormal = vec3(0);
-            float cnt = 0.f;
-            float plateformThickness = 0.f;
-
-            if(move.closestSurface != state.position)
+            if(climbProbe.found)
             {
-                const uint wallEdgeSteps = 8;
-                const float wallEdgeMaxOffset = 0.5f;
-                for(uint i = 0; i < wallEdgeSteps; i++)
+                move.closestEdge = climbProbe.edge;
+                move.closestEdgeNormal = climbProbe.edgeNormal;
+                switch(climbProbe.type)
                 {
-                    float a = wallEdgeMaxOffset*(1.f - (float)i/(float)(wallEdgeSteps-1));
-                    JPH::RRayCast ray;
-                    JPH::RayCastResult result;
-    
-                    ray.mOrigin = Vvec3(move.closestSurface - dir2D - vec3(0, a, 0));
-                    ray.mDirection = Vvec3(dir2D);
-
-                    bool hit = JoltVulpine::jPhysicsSystem->GetNarrowPhaseQuery().CastRay(
-                        ray, 
-                        result,
-                        JPH::BroadPhaseLayerFilter(),
-                        JoltVulpine::EnvironementCollideFilter(),
-                        JoltVulpine::BodyExcludeFilter(body)
-                    );
-
-                    if(hit && !result.mBodyID.IsInvalid())
-                    {
-                        JPH::Body *bodyptr = nullptr;
-                        while (!bodyptr) 
-                            bodyptr = JoltVulpine::jPhysicsSystem->GetBodyLockInterface().TryGetBody(result.mBodyID);
-
-                        const Vvec3 normal = bodyptr->GetWorldSpaceSurfaceNormal(result.mSubShapeID2, ray.GetPointOnRay(result.mFraction));
-                        const Vvec3 position = ray.mOrigin + result.mFraction*ray.mDirection;
-
-                        plateformThickness = max(plateformThickness, move.closestSurface.y - position.y);
-
-                        if(normal.y < cos(radians(35.f)))
-                        {
-                            const Vvec3 color = hsv2rgb(vec3(0.1 + a*0.5, 1, 1));
-                            // GG::draw->drawSphere(position, 0.05, 0.1f, ModelState3D(), color);
-                            // GG::draw->drawLine(position, position+normal*0.4f, 0.1f, ModelState3D(), color);
-
-                            closestEdge = position;
-                            cnt ++;
-                            edgeNormal = edgeNormal + normal;
-                        }
-
-                        if(!i and cnt == 0.f)
-                        {
-                            closestEdge = position;
-                            edgeNormal = normal;
-                            cnt ++;
-                        }
-                    }
-                }
-
-                move.closestEdge = closestEdge;
-                float edgeHeight = distance(move.closestSurface.y, state.position.y);
-                if(depl.grounded.get() and edgeHeight <= 1.5f)
-                {
-                    move.climbType = ComplexMovements::ClimbTypeEnum::Low;
-                    move.closestEdgeNormal = normalize(vec3(1,0,1)*(state.position-move.closestEdge));
-                }
-                else if(plateformThickness >= 0.4f)
-                {
-                    move.climbType = ComplexMovements::ClimbTypeEnum::High;
-                    move.closestEdgeNormal = cnt > 0.f ? normalize(edgeNormal/cnt) : normalize(vec3(1,0,1)*(state.position-move.closestEdge));
-                }
-                else
-                {
-                    move.climbType = ComplexMovements::ClimbTypeEnum::Platform;
-                    move.closestEdgeNormal = cnt > 0.f ? normalize(edgeNormal/cnt) : normalize(vec3(1,0,1)*(state.position-move.closestEdge));
+                    case JoltVulpine::Climb::Type::High :
+                        move.climbType = ComplexMovements::ClimbTypeEnum::High;
+                        break;
+                    case JoltVulpine::Climb::Type::Platform :
+                        move.climbType = ComplexMovements::ClimbTypeEnum::Platform;
+                        break;
+                    default :
+                        move.climbType = ComplexMovements::ClimbTypeEnum::Low;
+                        break;
                 }
             }
 
@@ -778,6 +766,7 @@ void Game::physicsLoop2()
             // );
         });
 
+        pruneSteps();
         System<Movement, JoltBody>([&](Entity &e, Movement &depl, JoltBody &body)
         {
             if(!body.IsInvalid())
@@ -796,6 +785,8 @@ void Game::physicsLoop2()
                 {
                     depl.direction.current = vec3(0, 0, 0);
                 }
+
+                const bool stepping = isStepping(body);
 
                 JPH::RRayCast ray;
                 
@@ -829,22 +820,23 @@ void Game::physicsLoop2()
 
                 if(!hit || result.mBodyID.IsInvalid())
                 {
-                    depl.grounded.set(false);
+                    depl.grounded.set(stepping);
                     // ERROR_MESSAGE("NO GROUND ", JoltVulpine::physicsTimer.getUpdateCounter())
                 }
                 else
                 {
-                    JPH::Body *bodyptr = nullptr;
-                    while (!bodyptr) 
-                        bodyptr = JoltVulpine::jPhysicsSystem->GetBodyLockInterface().TryGetBody(result.mBodyID);
-                    
-                    const Vvec3 normal = bodyptr->GetWorldSpaceSurfaceNormal(result.mSubShapeID2, ray.GetPointOnRay(result.mFraction));
+                    Vvec3 normal(0, 1, 0);
+                    {
+                        JPH::BodyLockRead lock(JoltVulpine::jPhysicsSystem->GetBodyLockInterface(), result.mBodyID);
+                        if(lock.Succeeded())
+                            normal = lock.GetBody().GetWorldSpaceSurfaceNormal(result.mSubShapeID2, ray.GetPointOnRay(result.mFraction));
+                    }
                     slopeDir = normal.y;
 
                     const float tresholdAirborn = 0.60;
                     const float tresholdSlowed = 0.99;
 
-                    depl.grounded.set(result.mFraction < offset+0.25f);
+                    depl.grounded.set(stepping || result.mFraction < offset+0.25f);
 
                     if(e.has<Gauges>())
                     {
@@ -874,6 +866,16 @@ void Game::physicsLoop2()
                 bool inJump = e.has<ComplexMovements>() and e.comp<ComplexMovements>().jump.getCurrent();
 
                 // NOTIF_MESSAGE(PRINTVAR(e.has<ComplexMovements>()), PRINTVAR(e.comp<ComplexMovements>().jump.getCurrent()))
+
+                bool inClimb = e.has<ComplexMovements>() and e.comp<ComplexMovements>().climb.getCurrent();
+
+                const float stepVy = updateStep(
+                    interface, body,
+                    depl.grounded.get() and depl.speed.goal > 0.f,
+                    inJump or inClimb,
+                    depl.direction.goal,
+                    globals.simulationTime.speed / JoltVulpine::physicsTicks.freq
+                );
 
                 if(depl.grounded.get() and not inJump)
                 {
@@ -911,6 +913,14 @@ void Game::physicsLoop2()
                         mix(15.f, 1e3f, smoothstep(0.25f, 1.f, depl.grounded.timeSinceChange()))
                     
                     );
+                }
+
+                if(stepVy > 0.f)
+                {
+                    JPH::Vec3 v = interface.GetLinearVelocity(body);
+                    v.SetY(stepVy);
+                    interface.SetLinearVelocity(body, v);
+                    interface.SetMaxLinearVelocity(body, max(speed, v.Length()));
                 }
 
                 interface.SetGravityFactor(body, 3.f);

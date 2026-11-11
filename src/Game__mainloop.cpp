@@ -1,4 +1,5 @@
 #include "ECS/ComponentTypeScripting.hpp"
+#include "NavLocomotion.hpp"
 #include "Navigation/NavMesh.hpp"
 #include "Navigation/NavServer.hpp"
 #include <fstream>
@@ -68,7 +69,7 @@ void Game::mainloop()
     SanctiaLuaBindings::bindAll(threadState);
     std::thread physicsThreads(&Game::physicsLoop, this);
 
-    std::thread physicsThreads2(&Game::physicsLoop2, this);
+    std::jthread physicsThreads2(std::bind_front(&Game::physicsLoop2, this));
 
     VulpineNav::NavMesh::Init();
     VulpineNav::NavServer::Init();
@@ -1311,7 +1312,7 @@ void Game::mainloop()
         {
             if (!nav.detail.initialized) return;
 
-            VulpineNav::NavMesh::UpdateLoaderPosition(nav.detail.lastPos, state3D.position, nav.navmeshBuildPriority);
+            VulpineNav::NavMesh::UpdateLoaderPosition(nav.detail.lastPos, state3D.position, nav.navmeshBuildPriority, nav.detail.loaderRadius);
 
             nav.detail.lastPos = state3D.position;
 
@@ -1320,6 +1321,8 @@ void Game::mainloop()
 
         VulpineNav::NavMesh::Tick();
         VulpineNav::NavServer::Tick();
+
+        SanctiaNavigation::UpdateNavLocomotion();
 
         // tmp_Timer.stop();
 
@@ -2523,9 +2526,8 @@ void Game::mainloop()
 
     VulpineNav::NavServer::Shutdown();
     VulpineNav::NavMesh::Shutdown();
-    JoltVulpine::quitThread = true;
     physicsThreads.join();
-    physicsThreads2.join();
+    physicsThreads2 = std::jthread();
     
     cursorHelp = 
     gameScreenWidget = 

@@ -126,7 +126,9 @@ AnimationControllerRef AnimBlueprint::Human::ParkourMoveset(const std::string & 
     LOAD_ANIM_FROM_PREFIX(Land)
 
     float deplacementTT = 0.25;
-    float stuntTT = 0.25;
+    // float stuntTT = 0.25;
+    float stuntTT = 0.4;
+    float stuntTT2 = 0.25;
     float jumpTT = 0.125;
 
     auto walkCallback = [](float f, void *usr)
@@ -197,8 +199,8 @@ AnimationControllerRef AnimBlueprint::Human::ParkourMoveset(const std::string & 
         Climb->speedCallback = [l](float f, void *usr)
         {
             Entity *e = (Entity*)usr;
-            if(!e or !e->has<ComplexMovements>()) return l/2.5f;
-            return e->comp<ComplexMovements>().climbAnimSpeed * l/2.5f;
+            if(!e or !e->has<ComplexMovements>()) return l/1.5f;
+            return e->comp<ComplexMovements>().climbAnimSpeed * l/2.0f;
         };
         Climb->repeat = false;
     }
@@ -208,8 +210,8 @@ AnimationControllerRef AnimBlueprint::Human::ParkourMoveset(const std::string & 
         ClimbLow->speedCallback = [l](float f, void *usr)
         {
             Entity *e = (Entity*)usr;
-            if(!e or !e->has<ComplexMovements>()) return l/1.f;
-            return e->comp<ComplexMovements>().climbAnimSpeed * l/1.f;
+            if(!e or !e->has<ComplexMovements>()) return l/0.75f;
+            return e->comp<ComplexMovements>().climbAnimSpeed * l/0.75f;
         };
         ClimbLow->repeat = false;
     }
@@ -219,8 +221,8 @@ AnimationControllerRef AnimBlueprint::Human::ParkourMoveset(const std::string & 
         ClimbPlatform->speedCallback = [l](float f, void *usr)
         {
             Entity *e = (Entity*)usr;
-            if(!e or !e->has<ComplexMovements>()) return l/2.5f;
-            return e->comp<ComplexMovements>().climbAnimSpeed * l/2.5f;
+            if(!e or !e->has<ComplexMovements>()) return l/1.5f;
+            return e->comp<ComplexMovements>().climbAnimSpeed * l/2.0f;
         };
         ClimbPlatform->repeat = false;
     }
@@ -264,7 +266,7 @@ AnimationControllerRef AnimBlueprint::Human::ParkourMoveset(const std::string & 
         ACT(Idle, Jog, deplacementTT, switchJog),
         ACT(Idle, Run, deplacementTT, switchRun),
         ACT(Idle, Climb, stuntTT, AND_ANIMATION_SWITCH(switchClimb, switchClimbHigh)),
-        ACT(Idle, ClimbLow, stuntTT, AND_ANIMATION_SWITCH(switchClimb, switchClimbLow)),
+        ACT(Idle, ClimbLow, stuntTT2, AND_ANIMATION_SWITCH(switchClimb, switchClimbLow)),
         ACT(Idle, ClimbPlatform, stuntTT, AND_ANIMATION_SWITCH(switchClimb, switchClimbPlatform)),
         ACT(Idle, Jump, jumpTT, switchJump),
         ACT(Idle, Falling, stuntTT, switchFalling),
@@ -274,7 +276,7 @@ AnimationControllerRef AnimBlueprint::Human::ParkourMoveset(const std::string & 
         ACT(Walk, Jog, deplacementTT, switchJog),
         ACT(Walk, Run, deplacementTT, switchRun),
         ACT(Walk, Climb, stuntTT, AND_ANIMATION_SWITCH(switchClimb, switchClimbHigh)),
-        ACT(Walk, ClimbLow, stuntTT, AND_ANIMATION_SWITCH(switchClimb, switchClimbLow)),
+        ACT(Walk, ClimbLow, stuntTT2, AND_ANIMATION_SWITCH(switchClimb, switchClimbLow)),
         ACT(Walk, ClimbPlatform, stuntTT, AND_ANIMATION_SWITCH(switchClimb, switchClimbPlatform)),
         ACT(Walk, Jump, jumpTT, switchJump),
         ACT(Walk, Falling, stuntTT, switchFalling),
@@ -284,7 +286,7 @@ AnimationControllerRef AnimBlueprint::Human::ParkourMoveset(const std::string & 
         ACT(Jog, Walk, deplacementTT, switchWalk),
         ACT(Jog, Run, deplacementTT, switchRun),
         ACT(Jog, Climb, stuntTT, AND_ANIMATION_SWITCH(switchClimb, switchClimbHigh)),
-        ACT(Jog, ClimbLow, stuntTT, AND_ANIMATION_SWITCH(switchClimb, switchClimbLow)),
+        ACT(Jog, ClimbLow, stuntTT2, AND_ANIMATION_SWITCH(switchClimb, switchClimbLow)),
         ACT(Jog, ClimbPlatform, stuntTT, AND_ANIMATION_SWITCH(switchClimb, switchClimbPlatform)),
         ACT(Jog, JumpF, jumpTT, switchJump),
         ACT(Jog, Falling, stuntTT, switchFalling),
@@ -294,7 +296,7 @@ AnimationControllerRef AnimBlueprint::Human::ParkourMoveset(const std::string & 
         ACT(Run, Walk, deplacementTT, switchWalk),
         ACT(Run, Jog, deplacementTT, switchJog),
         ACT(Run, Climb, stuntTT, AND_ANIMATION_SWITCH(switchClimb, switchClimbHigh)),
-        ACT(Run, ClimbLow, stuntTT, AND_ANIMATION_SWITCH(switchClimb, switchClimbLow)),
+        ACT(Run, ClimbLow, stuntTT2, AND_ANIMATION_SWITCH(switchClimb, switchClimbLow)),
         ACT(Run, ClimbPlatform, stuntTT, AND_ANIMATION_SWITCH(switchClimb, switchClimbPlatform)),
         ACT(Run, JumpF, jumpTT, switchJump),
         ACT(Run, Falling, stuntTT, switchFalling),
@@ -306,10 +308,10 @@ AnimationControllerRef AnimBlueprint::Human::ParkourMoveset(const std::string & 
         ACT(Climb, Run, stuntTT,  AND_ANIMATION_SWITCH(switchRun,  INV_ANIMATION_SWITCH(switchClimb))),
 
         /* FROM CLIMB LOW */
-        ACT(ClimbLow, Idle, stuntTT, AND_ANIMATION_SWITCH(switchIdle, INV_ANIMATION_SWITCH(switchClimb))),
-        ACT(ClimbLow, Walk, stuntTT, AND_ANIMATION_SWITCH(switchWalk, INV_ANIMATION_SWITCH(switchClimb))),
-        ACT(ClimbLow, Jog,  stuntTT,  AND_ANIMATION_SWITCH(switchJog,  INV_ANIMATION_SWITCH(switchClimb))),
-        ACT(ClimbLow, Run,  stuntTT,  AND_ANIMATION_SWITCH(switchRun,  INV_ANIMATION_SWITCH(switchClimb))),
+        ACT(ClimbLow, Idle, stuntTT2, AND_ANIMATION_SWITCH(switchIdle, INV_ANIMATION_SWITCH(switchClimb))),
+        ACT(ClimbLow, Walk, stuntTT2, AND_ANIMATION_SWITCH(switchWalk, INV_ANIMATION_SWITCH(switchClimb))),
+        ACT(ClimbLow, Jog,  stuntTT2,  AND_ANIMATION_SWITCH(switchJog,  INV_ANIMATION_SWITCH(switchClimb))),
+        ACT(ClimbLow, Run,  stuntTT2,  AND_ANIMATION_SWITCH(switchRun,  INV_ANIMATION_SWITCH(switchClimb))),
 
         /* FROM CLIMB PLATFORM */
         ACT(ClimbPlatform, Idle, stuntTT, AND_ANIMATION_SWITCH(switchIdle, INV_ANIMATION_SWITCH(switchClimb))),
@@ -325,7 +327,7 @@ AnimationControllerRef AnimBlueprint::Human::ParkourMoveset(const std::string & 
         ACT(Jump, Jog,  stuntTT, AND_ANIMATION_SWITCH(switchJog,  switchJumpEnd)),
         ACT(Jump, Walk, stuntTT, AND_ANIMATION_SWITCH(switchWalk, switchJumpEnd)),
         ACT(Jump, Climb, stuntTT, AND_ANIMATION_SWITCH(switchClimb, switchClimbHigh)),
-        ACT(Jump, ClimbLow, stuntTT, AND_ANIMATION_SWITCH(switchClimb, switchClimbLow)),
+        ACT(Jump, ClimbLow, stuntTT2, AND_ANIMATION_SWITCH(switchClimb, switchClimbLow)),
         ACT(Jump, ClimbPlatform, stuntTT, AND_ANIMATION_SWITCH(switchClimb, switchClimbPlatform)),
         AnimationControllerTransition(Jump, Falling, COND_ANIMATION_FINISHED, stuntTT),
 
@@ -336,7 +338,7 @@ AnimationControllerRef AnimBlueprint::Human::ParkourMoveset(const std::string & 
         ACT(JumpF, Jog,  stuntTT, AND_ANIMATION_SWITCH(switchJog,  switchJumpEnd)),
         ACT(JumpF, Walk, stuntTT, AND_ANIMATION_SWITCH(switchWalk, switchJumpEnd)),
         ACT(JumpF, Climb, stuntTT, AND_ANIMATION_SWITCH(switchClimb, switchClimbHigh)),
-        ACT(JumpF, ClimbLow, stuntTT, AND_ANIMATION_SWITCH(switchClimb, switchClimbLow)),
+        ACT(JumpF, ClimbLow, stuntTT2, AND_ANIMATION_SWITCH(switchClimb, switchClimbLow)),
         ACT(JumpF, ClimbPlatform, stuntTT, AND_ANIMATION_SWITCH(switchClimb, switchClimbPlatform)),
         AnimationControllerTransition(JumpF, Falling, COND_ANIMATION_FINISHED, stuntTT),
 
@@ -347,7 +349,7 @@ AnimationControllerRef AnimBlueprint::Human::ParkourMoveset(const std::string & 
         ACT(Falling, Jog,  stuntTT, AND_ANIMATION_SWITCH(switchJog,  INV_ANIMATION_SWITCH(switchFalling))),
         ACT(Falling, Walk, stuntTT, AND_ANIMATION_SWITCH(switchWalk, INV_ANIMATION_SWITCH(switchFalling))),
         ACT(Falling, Climb, stuntTT, AND_ANIMATION_SWITCH(switchClimb, switchClimbHigh)),
-        ACT(Falling, ClimbLow, stuntTT, AND_ANIMATION_SWITCH(switchClimb, switchClimbLow)),
+        ACT(Falling, ClimbLow, stuntTT2, AND_ANIMATION_SWITCH(switchClimb, switchClimbLow)),
         ACT(Falling, ClimbPlatform, stuntTT, AND_ANIMATION_SWITCH(switchClimb, switchClimbPlatform)),
         // ACT(Falling, Jump, stuntTT, AND_ANIMATION_SWITCH(switchJump, INV_ANIMATION_SWITCH(switchFalling))),
 
@@ -357,7 +359,7 @@ AnimationControllerRef AnimBlueprint::Human::ParkourMoveset(const std::string & 
         ACT(Land, Jog,  stuntTT, AND_ANIMATION_SWITCH(switchJog,  switchLandEnd)),
         ACT(Land, Walk, stuntTT, AND_ANIMATION_SWITCH(switchWalk, switchLandEnd)),
         ACT(Land, Climb, stuntTT, AND_ANIMATION_SWITCH(switchClimb, switchClimbHigh)),
-        ACT(Land, ClimbLow, stuntTT, AND_ANIMATION_SWITCH(switchClimb, switchClimbLow)),
+        ACT(Land, ClimbLow, stuntTT2, AND_ANIMATION_SWITCH(switchClimb, switchClimbLow)),
         ACT(Land, ClimbPlatform, stuntTT, AND_ANIMATION_SWITCH(switchClimb, switchClimbPlatform)),
         // ACT(Land, Jump, stuntTT, AND_ANIMATION_SWITCH(switchJump, switchLandEnd)),
     };

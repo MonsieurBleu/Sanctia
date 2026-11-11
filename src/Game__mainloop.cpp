@@ -1214,9 +1214,15 @@ void Game::mainloop()
             
             vec3 sunColor = 
                 mix(
-                    vec3(255, 198, 0)/255.f,
-                    vec3(1, 1, 1),
-                    smoothstep(0.f, (float)PI/6.f, theta)
+                    // vec3(255, 198, 0)/255.f,
+
+                    // vec3("#ff8c00"_rgb),
+
+                    vec3("#ff0000"_rgb),
+
+                    vec3("#ffffff"_rgb),
+
+                    smoothstep(radians(7.5f), radians(15.f), theta)
                 );
 
             vec3 sunLightDir = sunDir;
@@ -1698,14 +1704,16 @@ void Game::mainloop()
                     {
                         case ComplexMovements::ClimbTypeEnum::High :
                         case ComplexMovements::ClimbTypeEnum::Platform :
-                            animDur *= 2.5;
+                            animDur *= 2.f;
                             break;
-                        default : break;
+                        default : 
+                            animDur *= 0.75f;
+                        break;
                     }
                     float animTime = move.climb.timeSinceGoalMet()/animDur;
 
-                    float posDropIn = linearstep(0.0f, 0.1f, animTime);
-                    float posDropOff = linearstep(0.65f, 1.0, animTime);
+                    float posDropIn = linearstep(0.0f, 0.2f, animTime);
+                    float posDropOff = linearstep(0.5f, 0.8f, animTime);
 
                     float dirDropIn = linearstep(0.0f, 0.1f, animTime);                    
                     float dirDropOff = linearstep(0.65f, 0.5f, animTime);
@@ -1781,7 +1789,7 @@ void Game::mainloop()
 
             const float passiveStaminaRegen = 10.f;
             const float jogStaminaConsumption = mix(-passiveStaminaRegen, 5.f, jogWalkFactor);
-            const float sprintStaminaConsuption = 2.f;
+            const float sprintStaminaConsuption = 20.f * 0.1;
             float deplStaminaConsuption = depl.grounded.get() ? delta * (depl.sprint.getCurrent() ? sprintStaminaConsuption : jogStaminaConsumption) : 0.f;
 
             g.fatigue += max(deplStaminaConsuption/32.f, 0.f); 

@@ -107,7 +107,10 @@ void Game::physicsLoop2()
 
         Entity *e = e1 && e1->has<Movement>() ? e1 : (e2 && e2->has<Movement>() ? e2 : nullptr);
 
-        if(e and e->comp<Movement>().grounded.get())
+        if(
+            e 
+            // and e->comp<Movement>().grounded.get()
+        )
         {
             if(JoltVulpine::useVelocityBasedMovement)
             {
@@ -307,7 +310,7 @@ void Game::physicsLoop2()
         JoltVulpine::physicInterpolationMutex.unlock();
 
         /*
-            Manage complex movement like climbing
+            Manage complex movement like climbing and jumping
         */
         System<ComplexMovements, Movement, JoltBody, State3D>([&](Entity &e, ComplexMovements &move, Movement &depl, JoltBody &body, State3D &state)
         {
@@ -316,11 +319,30 @@ void Game::physicsLoop2()
             /*
                 initialazing jump
             */
-            if(move.jump.getGoal() and depl.grounded.get())
+            if(move.jump.getGoal() and depl.grounded.get() and depl.grounded.timeSinceChange() > 0.25 and not move.jump.getCurrent())
             {
+                WARNING_MESSAGE("JUMP", PRINTVAR(move.jump.getCurrent()), PRINTVAR(depl.grounded.get()), PRINTVAR(depl.grounded.timeSinceChange()), PRINTVAR(JoltVulpine::physicsTimer.getUpdateCounter()))
+
                 move.jump.acceptGoal();
                 move.jump.setGoal(false);
-                interface.AddForce(body, Vvec3(0, 1e6f * accSpeedFactor, 0));
+                // interface.SetLinearVelocity(body, Vvec3(depl.direction.current * min(depl.speed.current, 2.f)));
+                // interface.AddForce(body, Vvec3(0, 1e6f * accSpeedFactor, 0));
+                
+                
+                // interface.SetMaxLinearVelocity(body, 1e3f);
+
+                // vec3 vel = normalize(vec3(
+                //     depl.direction.current.x*depl.speed.current,
+                //     10.f,
+                //     depl.direction.current.z*depl.speed.current
+                // ))*10.f
+                // ;
+
+                //  interface.SetLinearVelocity(body, Vvec3(vel));
+
+                // interface.SetLinearVelocity(body, Vvec3(Vvec3(0, 10.f, 0) + Vvec3(vec3(1, 0, 1)*depl.direction.current*depl.speed.current)));
+                
+                // interface.SetLinearVelocity(body, Vvec3(Vvec3(0, 10.f, 0)));
             }
             /*
                 reseting jump
@@ -328,6 +350,8 @@ void Game::physicsLoop2()
             if(move.jump.getCurrent() and depl.grounded.get() and move.jump.timeSinceGoalMet() > 0.25f)
             {
                 move.jump.overrideCurrent(false);
+
+                NOTIF_MESSAGE("End Jump")
             }
 
             /*
@@ -380,11 +404,13 @@ void Game::physicsLoop2()
                 float animationTime = move.climbAnimSpeed;
                 switch(move.climbType)
                 {
-                    case ComplexMovements::ClimbTypeEnum::High :
-                    case ComplexMovements::ClimbTypeEnum::Platform :
-                        animationTime *= 2.5;
+                        case ComplexMovements::ClimbTypeEnum::High :
+                        case ComplexMovements::ClimbTypeEnum::Platform :
+                            animationTime *= 2.f;
+                            break;
+                        default : 
+                            animationTime *= 0.75f;
                         break;
-                    default : break;
                 }
 
                 float a = linearstep(0.f, animationTime, move.climb.timeSinceGoalMet());
@@ -430,7 +456,7 @@ void Game::physicsLoop2()
                     Entity* ptr = ((Entity*)bodyptr->GetUserData());
                     if (ptr != nullptr && ptr->has<DynamicState3D>()) return;
 
-                    Vvec3 point = Vvec3(inResult.mContactPointOn2) + dir2D*0.25f + vec3(0, 0.0, 0);
+                    Vvec3 point = Vvec3(inResult.mContactPointOn2) + dir2D*0.0f + vec3(0, 0.0, 0);
                     Vvec3 normal = bodyptr->GetWorldSpaceSurfaceNormal(inResult.mSubShapeID2, point);
 
                     if(normal.y > 0.75)
@@ -453,7 +479,7 @@ void Game::physicsLoop2()
             collector.farestPoint = state.position;
             collector.move = &move;
             collector.playerBody = body;
-            Vvec3 direction = Vvec3(0, -3, 0);
+            Vvec3 direction = Vvec3(0, -2, 0);
 
             Vvec3 extents = Vvec3(1.0, 0.25, 0.25);
             static auto box = JPH::RotatedTranslatedShapeSettings(
@@ -859,14 +885,14 @@ void Game::physicsLoop2()
                         dir.y = -smoothstep(0.98f, 0.95f, slopeDir)*max(depDotNormal, 0.f);
 
                         interface.SetLinearVelocity(body, Vvec3(dir*speed));
-                        interface.SetMaxLinearVelocity(body, speed*length(depl.direction.goal));
+                        // interface.SetMaxLinearVelocity(body, speed*length(depl.direction.goal));
 
                         // NOTIF_MESSAGE(dir)
                     }
                     else
                     {
                         interface.AddForce(body, Vvec3(accSpeedFactor * depl.direction.goal * 1.f * 5e5f * smoothstep(0.f, 0.5f, depl.grounded.timeSinceChange())));
-                        interface.SetMaxLinearVelocity(body, speed);
+                        // interface.SetMaxLinearVelocity(body, speed);
                     }
                 }
                 else
@@ -875,9 +901,16 @@ void Game::physicsLoop2()
                     // dir.y = depl.direction.current.y;
                     // interface.SetLinearVelocity(body, dir);
 
-                    interface.AddForce(body, Vvec3(accSpeedFactor * depl.direction.goal * 1e6f * smoothstep(depl.walkSpeed, 0.f, depl.speed.current)));
+                    // float airSpeedFactor = 1e6f * smoothstep(depl.walkSpeed, 0.f, depl.speed.current);
+                    float airSpeedFactor = 0.f;
+                    
+                    interface.AddForce(body, Vvec3(accSpeedFactor * depl.direction.goal * airSpeedFactor));
 
-                    interface.SetMaxLinearVelocity(body, 1e3f);
+                    interface.SetMaxLinearVelocity(
+                        body, 
+                        mix(15.f, 1e3f, smoothstep(0.25f, 1.f, depl.grounded.timeSinceChange()))
+                    
+                    );
                 }
 
                 interface.SetGravityFactor(body, 3.f);

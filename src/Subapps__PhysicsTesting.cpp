@@ -294,13 +294,15 @@ void Apps::PhysicsTestingApp::update()
     // NOTIF_MESSAGE(globals.currentCamera->getPosition())
     // NOTIF_MESSAGE(GG::playerEntity->comp<state3D>().position)
 
-    // GG::draw->drawSphere(GG::playerEntity->comp<ComplexMovements>().closestSurface, 0.20);
+    GG::draw->drawSphere(GG::playerEntity->comp<ComplexMovements>().closestSurface, 0.20);
+    GG::draw->drawSphere(GG::playerEntity->comp<ComplexMovements>().closestEdge, 0.20, 0.f, ModelState3D(), vec3(1, 0.5, 0));
     // GG::draw->drawSphere(GG::playerEntity->comp<ComplexMovements>().closestWall, 0.20, 0.f, ModelState3D(), vec3(1, 1, 0));
-    // GG::draw->drawSphere(GG::playerEntity->comp<ComplexMovements>().closestEdge, 0.20, 0.f, ModelState3D(), vec3(1, 0.5, 0));
 
     // NOTIF_MESSAGE(
     //     GG::playerEntity->comp<AnimationControllerRef>()->getCurrentAnimation()->getName()
     // )
+
+    JoltVulpine::useVelocityBasedMovement = true;
 }
 
 

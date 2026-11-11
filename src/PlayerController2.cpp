@@ -40,6 +40,7 @@ void PlayerController2::init()
 
     staminaBar = newEntity("Stamia Bar"
         , UI_BASE_COMP.set(vec2(-0.33, 0.33), vec2(0.9, 0.95))
+        , WidgetStyle()
         , EntityGroupInfo({
             newEntity("Stamina Bar - 1"
                 , UI_BASE_COMP
@@ -54,6 +55,7 @@ void PlayerController2::init()
                     auto &g2 = GG::playerEntity->comp<Gauges>().fatigue;
 
                     child->comp<WidgetBox>().useClassicInterpolation = true;
+                    child->comp<WidgetBox>().smoothingAnimationSpeed = 0.f;
                     child->comp<WidgetBox>().set(
                         vec2(-linearstep(g.min, g2.max, g.current), linearstep(g.min, g2.max, g.current)), 
                         vec2(-1, 1)
@@ -74,6 +76,7 @@ void PlayerController2::init()
                     auto &g2 = GG::playerEntity->comp<Gauges>().fatigue;
 
                     child->comp<WidgetBox>().useClassicInterpolation = true;
+                    child->comp<WidgetBox>().smoothingAnimationSpeed = 0.f;
                     child->comp<WidgetBox>().set(
                         vec2(-1, -linearstep(g.min, g2.max, g.current)), 
                         vec2(-1, 1)
@@ -94,6 +97,7 @@ void PlayerController2::init()
                     auto &g2 = GG::playerEntity->comp<Gauges>().fatigue;
 
                     child->comp<WidgetBox>().useClassicInterpolation = true;
+                    child->comp<WidgetBox>().smoothingAnimationSpeed = 0.f;
                     child->comp<WidgetBox>().set(
                         vec2(linearstep(g.min, g2.max, g.current), 1), 
                         vec2(-1, 1)
@@ -116,6 +120,7 @@ void PlayerController2::init()
                     float c = 1.f-linearstep(g.min, g.max, g.current);
 
                     child->comp<WidgetBox>().useClassicInterpolation = true;
+                    child->comp<WidgetBox>().smoothingAnimationSpeed = 0.f;
                     child->comp<WidgetBox>().set(
                         vec2(c - 0.0125 , c + 0.0125), 
                         vec2(-1.25, 1.25)
@@ -137,6 +142,7 @@ void PlayerController2::init()
                     float c = -1.f+linearstep(g.min, g.max, g.current);
 
                     child->comp<WidgetBox>().useClassicInterpolation = true;
+                    child->comp<WidgetBox>().smoothingAnimationSpeed = 0.f;
                     child->comp<WidgetBox>().set(
                         vec2(c - 0.0125 , c + 0.0125), 
                         vec2(-1.25, 1.25)
@@ -160,6 +166,7 @@ void PlayerController2::init()
                     float c = -1.f+linearstep(g.min, g.max, g.current);
 
                     child->comp<WidgetBox>().useClassicInterpolation = true;
+                    child->comp<WidgetBox>().smoothingAnimationSpeed = 0.f;
                     child->comp<WidgetBox>().set(
                         vec2(c - 0.25 , c + 0.25), 
                         vec2(-4.0, -1.0)
@@ -198,6 +205,7 @@ void PlayerController2::init()
                     float c = 1.f-linearstep(g.min, g.max, g.current);
 
                     child->comp<WidgetBox>().useClassicInterpolation = true;
+                    child->comp<WidgetBox>().smoothingAnimationSpeed = 0.f;
                     child->comp<WidgetBox>().set(
                         vec2(c - 0.25 , c + 0.25), 
                         vec2(-4.0, -1.0)
@@ -222,8 +230,9 @@ void PlayerController2::init()
                     lastFrameFatigue = g.current;
                 }
                 )
-            )
+            ),
 
+            // VulpineBlueprintUI::ColoredConstEntry("YOO ???", [](){return U"????";})
         })
     );
 
@@ -243,7 +252,8 @@ void PlayerController2::init()
                 }
                 else if(depl.grounded.get())
                 {
-                    move.jump.setGoal(true);
+                    if(depl.grounded.timeSinceChange() > 0.5)
+                        move.jump.setGoal(true);
                 }
                 else if(distance(move.closestWall, state.position) > 0.1f)
                 {

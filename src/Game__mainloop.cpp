@@ -69,7 +69,7 @@ void Game::mainloop()
     SanctiaLuaBindings::bindAll(threadState);
     std::thread physicsThreads(&Game::physicsLoop, this);
 
-    std::jthread physicsThreads2(std::bind_front(&Game::physicsLoop2, this));
+    std::jthread physicsThreads2([this](std::stop_token st) { physicsLoop2(st); });
 
     VulpineNav::NavMesh::Init();
     VulpineNav::NavServer::Init();

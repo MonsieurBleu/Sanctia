@@ -297,7 +297,8 @@ void Game::physicsLoop2(std::stop_token stop_token)
             // and e->comp<Movement>().grounded.get()
         )
         {
-            if(JoltVulpine::useVelocityBasedMovement)
+            // if(JoltVulpine::useVelocityBasedMovement)
+            if(true)
             {
                 // return 0.25f;
                 // return max(inBody1.GetFriction(), inBody2.GetFriction());
@@ -506,7 +507,15 @@ void Game::physicsLoop2(std::stop_token stop_token)
             */
             if(move.jump.getGoal() and depl.grounded.get() and depl.grounded.timeSinceChange() > 0.25 and not move.jump.getCurrent())
             {
-                WARNING_MESSAGE("JUMP", PRINTVAR(move.jump.getCurrent()), PRINTVAR(depl.grounded.get()), PRINTVAR(depl.grounded.timeSinceChange()), PRINTVAR(JoltVulpine::physicsTimer.getUpdateCounter()))
+                Vvec3 angularVel = interface.GetAngularVelocity(body);
+                // WARNING_MESSAGE(
+                //     "JUMP", 
+                //     PRINTVAR(move.jump.getCurrent()), 
+                //     PRINTVAR(depl.grounded.get()), 
+                //     PRINTVAR(depl.grounded.timeSinceChange()), 
+                //     PRINTVAR(JoltVulpine::physicsTimer.getUpdateCounter()),
+                //     PRINTVAR(angularVel)
+                // )
 
                 move.jump.acceptGoal();
                 move.jump.setGoal(false);
@@ -514,7 +523,7 @@ void Game::physicsLoop2(std::stop_token stop_token)
                 // interface.AddForce(body, Vvec3(0, 1e6f * accSpeedFactor, 0));
                 
                 
-                // interface.SetMaxLinearVelocity(body, 1e3f);
+                interface.SetMaxLinearVelocity(body, 1e3f);
 
                 // vec3 vel = normalize(vec3(
                 //     depl.direction.current.x*depl.speed.current,
@@ -525,10 +534,11 @@ void Game::physicsLoop2(std::stop_token stop_token)
 
                 //  interface.SetLinearVelocity(body, Vvec3(vel));
 
-                // interface.SetLinearVelocity(body, Vvec3(Vvec3(0, 10.f, 0) + Vvec3(vec3(1, 0, 1)*depl.direction.current*depl.speed.current)));
+                interface.SetLinearVelocity(body, Vvec3(Vvec3(0, 10.f, 0) + Vvec3(vec3(1, 0, 1)*depl.direction.current*depl.speed.current)));
                 
                 // interface.SetLinearVelocity(body, Vvec3(Vvec3(0, 10.f, 0)));
             }
+
             /*
                 reseting jump
             */
@@ -536,23 +546,45 @@ void Game::physicsLoop2(std::stop_token stop_token)
             {
                 move.jump.overrideCurrent(false);
 
-                NOTIF_MESSAGE("End Jump")
+                // NOTIF_MESSAGE("End Jump")
             }
 
             /*
                 initialazing wall jump
             */
-            if(move.wallJump.getGoal() and not depl.grounded.get())
+            vec3 toWall = state.position-move.closestWall;
+            if(move.wallJump.getGoal() and not depl.grounded.get() and dot(toWall, toWall) > 0.25f)
             {
-                Jvec3 dir = vec3(0, 1, 0) + 0.5f*normalize(vec3(1, 0, 1)*(state.position-move.closestWall));
+                vec3 toWall2 = normalize(vec3(1, 0, 1)*toWall);
+                
+                /*
+                    Incident direction of the wall jump.
+                    Create a virtual landing point that take into account the velocity of the entity.
+                    This method is usefull to have snappy and natural wall jump direction without
+                    needing the player to bash his head into the wall to gain distance.
+                */
+                vec3 incident = normalize(vec3(1, 0, 1)*(
+                    (move.closestWall + 0.5f*depl.direction.current*depl.speed.current)
+                    - 
+                    state.position
+                ));
 
-                // NOTIF_MESSAGE(dot(!dir, move.lastWallJumpDirection), length(move.lastWallJumpDirection))
-
-                if(dot(!dir, move.lastWallJumpDirection) < 0.5f or length(move.lastWallJumpDirection) < 0.1f)
+                Vvec3 dir = vec3(0, 0.5, 0) + reflect(incident, move.closestWallNormal);
+                
+                if(
+                    dot(dir, move.lastWallJumpDirection) < 0.5f // Can't chain wall jump with similmaire directions
+                    or 
+                    length(move.lastWallJumpDirection) < 0.1f   // ...except if it's the first wall jump of the serie 
+                )
                 {
                     move.wallJump.acceptGoal();
                     move.wallJump.setGoal(false);
-                    interface.AddForce(body, 1e6f*dir*accSpeedFactor);
+
+                    const float horizontalImpulse = 10.f;
+                    const float verticalImpulse = 5.f;
+
+                    interface.SetLinearVelocity(body, Vvec3(dir*horizontalImpulse + vec3(0, verticalImpulse, 0)));
+
                     move.lastWallJumpDirection = dir;
                 }
             }
@@ -570,13 +602,14 @@ void Game::physicsLoop2(std::stop_token stop_token)
 
 
             /*
-                initialazing climn
+                initialazing climb
             */
             if(!move.climb.getCurrent() and move.climb.getGoal() and move.climb.timeSinceGoalChange() < 0.1f)
             {
                 move.climb.acceptGoal();
                 move.climb.setGoal(false);
                 move.animationInitialPosition = state.position;
+                move.animationInitialRotation = e.has<EntityModel>() ? quat(e.comp<EntityModel>()->state.rotationMatrix) : state.rotation;
                 JoltVulpine::jPhysicsSystem->GetBodyInterface().SetMotionType(body, JPH::EMotionType::Kinematic, JPH::EActivation::Activate);
             }
 
@@ -586,19 +619,28 @@ void Game::physicsLoop2(std::stop_token stop_token)
             */
             if(move.climb.getCurrent())
             {
-                float animationTime = move.climbAnimSpeed;
+                float animDur = move.climbAnimSpeed;
+                bool isJump = false;
+
                 switch(move.climbType)
                 {
                         case ComplexMovements::ClimbTypeEnum::High :
                         case ComplexMovements::ClimbTypeEnum::Platform :
-                            animationTime *= 2.f;
+                            animDur *= 2.f;
                             break;
                         default : 
-                            animationTime *= 0.75f;
+                            animDur *= 0.75f;
+                        break;
+
+                        case ComplexMovements::ClimbTypeEnum::HighJump :
+                        case ComplexMovements::ClimbTypeEnum::PlatformJump :
+                            animDur *= 2.f;
+                            isJump = true;
                         break;
                 }
 
-                float a = linearstep(0.f, animationTime, move.climb.timeSinceGoalMet());
+                // float a = linearstep(0.f, animDur, move.climb.timeSinceGoalMet());
+                float a = clamp((move.climb.timeSinceGoalMet() - isJump*0.5f)/animDur, 0.f, 1.f);
                 JoltVulpine::jPhysicsSystem->GetBodyInterface().SetPosition(
                     body, 
                     Vvec3(mix(move.animationInitialPosition, move.closestSurface, a)), 
@@ -647,6 +689,7 @@ void Game::physicsLoop2(std::stop_token stop_token)
                 diag, diag*Vvec3(-1, 0, 1), diag*Vvec3(1, 0, -1), diag*Vvec3(-1, 0, -1)  
             };
             Vvec3 closestWall = state.position;
+            Vvec3 closestWallNormal = vec3(0);
             float closestWallDistance = 1e6;
             // bool frontFacing = true;
 
@@ -682,6 +725,7 @@ void Game::physicsLoop2(std::stop_token stop_token)
                     {
                         closestWallDistance = result.mFraction;
                         closestWall = ray.mOrigin + result.mFraction*ray.mDirection;
+                        closestWallNormal = normal;
 
                         // if(frontFacing) closestEdge = closestWall;
                     }
@@ -693,7 +737,9 @@ void Game::physicsLoop2(std::stop_token stop_token)
             /*
                 Climbing positions, normal and type
             */
-            move.closestWall = state.position;
+            // move.closestWall = state.position;
+            move.closestWall = closestWall;
+            move.closestWallNormal = closestWallNormal;
 
             if(climbProbe.found)
             {
@@ -702,10 +748,10 @@ void Game::physicsLoop2(std::stop_token stop_token)
                 switch(climbProbe.type)
                 {
                     case JoltVulpine::Climb::Type::High :
-                        move.climbType = ComplexMovements::ClimbTypeEnum::High;
+                        move.climbType = depl.grounded.get() ? ComplexMovements::ClimbTypeEnum::HighJump : ComplexMovements::ClimbTypeEnum::High;
                         break;
                     case JoltVulpine::Climb::Type::Platform :
-                        move.climbType = ComplexMovements::ClimbTypeEnum::Platform;
+                        move.climbType = depl.grounded.get() ? ComplexMovements::ClimbTypeEnum::PlatformJump : ComplexMovements::ClimbTypeEnum::Platform;
                         break;
                     default :
                         move.climbType = ComplexMovements::ClimbTypeEnum::Low;
@@ -831,6 +877,9 @@ void Game::physicsLoop2(std::stop_token stop_token)
                         if(lock.Succeeded())
                             normal = lock.GetBody().GetWorldSpaceSurfaceNormal(result.mSubShapeID2, ray.GetPointOnRay(result.mFraction));
                     }
+
+                    depl.groundNormal = normal;
+
                     slopeDir = normal.y;
 
                     const float tresholdAirborn = 0.60;
@@ -879,7 +928,8 @@ void Game::physicsLoop2(std::stop_token stop_token)
 
                 if(depl.grounded.get() and not inJump)
                 {
-                    if(JoltVulpine::useVelocityBasedMovement)
+                    // if(JoltVulpine::useVelocityBasedMovement)
+                    if(true)
                     {   
                         vec3 dir = depl.direction.goal;
 
@@ -887,7 +937,7 @@ void Game::physicsLoop2(std::stop_token stop_token)
                         dir.y = -smoothstep(0.98f, 0.95f, slopeDir)*max(depDotNormal, 0.f);
 
                         interface.SetLinearVelocity(body, Vvec3(dir*speed));
-                        // interface.SetMaxLinearVelocity(body, speed*length(depl.direction.goal));
+                        interface.SetMaxLinearVelocity(body, speed*length(depl.direction.goal));
 
                         // NOTIF_MESSAGE(dir)
                     }
@@ -904,15 +954,55 @@ void Game::physicsLoop2(std::stop_token stop_token)
                     // interface.SetLinearVelocity(body, dir);
 
                     // float airSpeedFactor = 1e6f * smoothstep(depl.walkSpeed, 0.f, depl.speed.current);
-                    float airSpeedFactor = 0.f;
-                    
-                    interface.AddForce(body, Vvec3(accSpeedFactor * depl.direction.goal * airSpeedFactor));
+                    // float airSpeedFactor = 100.f;
+                    // interface.AddForce(body, Vvec3(accSpeedFactor * depl.direction.goal * airSpeedFactor));
 
-                    interface.SetMaxLinearVelocity(
-                        body, 
-                        mix(15.f, 1e3f, smoothstep(0.25f, 1.f, depl.grounded.timeSinceChange()))
+                    // if(inJump)
+
+                    float doNewAirMethode = false;
+
+                    if(doNewAirMethode)
+                    {
+                        auto &m =  e.comp<ComplexMovements>();
+
+                        float t = m.jump.timeSinceGoalMet();
+                        // Current velocity
+                        vec3 v = depl.direction.current*depl.speed.current*8.f; 
+
+                        // Entity Acceleration
+                        vec3 d = depl.direction.goal*depl.speed.goal;
+
+                        // Gravity Acceleration
+                        vec3 g = vec3(0, -1, 0);
+
+                        float dt = 1.f/JoltVulpine::physicsTicks.freq;
+
+                        // Vvec3 vel = v + g*dt;
+
+                        Vvec3 vel = v + (d+g)*dt;
+
+                        // NOTIF_MESSAGE(
+                        //     PRINTVAR(Vvec3(g/dt)),
+                        //     PRINTVAR(Vvec3(d/dt)),
+                        //     PRINTVAR(vel)
+                        // )
+
+                        interface.SetLinearVelocity(body, vel);
+
+                        interface.SetGravityFactor(body, 0.f);
+                    }
+                    else
+                    {
+                        interface.SetMaxLinearVelocity(
+                            body, 
+                            mix(15.f, 1e3f, smoothstep(0.25f, 1.f, depl.grounded.timeSinceChange()))
+                        
+                        );
+
+                        interface.SetGravityFactor(body, 3.f);
+                    }
+
                     
-                    );
                 }
 
                 if(stepVy > 0.f)

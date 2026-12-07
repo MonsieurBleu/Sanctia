@@ -252,7 +252,7 @@ void PlayerController2::init()
                 }
                 else if(depl.grounded.get())
                 {
-                    if(depl.grounded.timeSinceChange() > 0.5)
+                    // if(depl.grounded.timeSinceChange() > 0.25)
                         move.jump.setGoal(true);
                 }
                 else if(distance(move.closestWall, state.position) > 0.1f)

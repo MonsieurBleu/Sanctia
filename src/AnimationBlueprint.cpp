@@ -872,7 +872,19 @@ void AnimBlueprint::PrepareAnimationsCallbacks()
         AnimationRef a = Loader<AnimationRef>::get("(Human) Parkour 01 Climb");
         for(auto &i : (*a)[0])
         {
+            // float t = smoothstep(0.f, 0.25f, i.time/(*a)[0].back().time);
             i.translation -= vec3(0, 2.2f, 0.2);
+        }
+    }
+
+    {
+        AnimationRef a = Loader<AnimationRef>::get("(Human) Parkour 01 ClimbJump");
+        for(auto &i : (*a)[0])
+        {
+            // float t = smoothstep(0.9f, 1.0f, i.time/a->getLength());
+            float t = linearstep(0.4f, 0.5f, i.time/a->getLength());
+            // t = 1.f;
+            i.translation -= vec3(0, 2.2f*t, 0.6*t);
         }
     }
 
@@ -881,6 +893,17 @@ void AnimBlueprint::PrepareAnimationsCallbacks()
         for(auto &i : (*a)[0])
         {
             i.translation -= vec3(0, 2.3f, 0.0);
+        }
+    }
+
+    {
+        AnimationRef a = Loader<AnimationRef>::get("(Human) Parkour 01 ClimbPlatformJump");
+        for(auto &i : (*a)[0])
+        {
+            // float t = smoothstep(0.75f, 1.0f, i.time/a->getLength());
+            float t = smoothstep(0.0f, 0.25f, i.time/a->getLength());
+            t = 1.f;
+            i.translation -= vec3(0, 2.3f*t, 0.2*t);
         }
     }
 

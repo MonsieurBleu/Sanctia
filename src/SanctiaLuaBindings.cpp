@@ -379,7 +379,7 @@ void VulpineLuaBindings::Entities(sol::state &lua)
     {
         VBIND_CREATE_CLASS        
         VBIND_ADD_CONSTRUCTORS((), ())
-        VBIND_ADD_MEMBERS(look, direction, speed, grounded, walkSpeed, jogSpeed, sprintSpeed, speedSteps, currentSpeedStep, sprint)
+        VBIND_ADD_MEMBERS(look, direction, speed, grounded, walkSpeed, jogSpeed, sprintSpeed, speedSteps, currentSpeedStep, sprint, groundNormal)
     }
     VBIND_CLASS_END
     #undef CURRENT_CLASS_BINDING

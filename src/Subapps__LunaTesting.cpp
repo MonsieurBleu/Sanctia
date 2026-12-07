@@ -9,6 +9,7 @@
 #include "Timer.hpp"
 #include <AssetManager.hpp>
 #include <EntityBlueprint.hpp>
+#include <Flags.hpp>
 
 #include <Blueprint/EngineBlueprintUI.hpp>
 
@@ -225,6 +226,11 @@ void TestLogicBlocks()
     // // std::cout << testStr << std::endl;
 }
 
+float cppTest()
+{
+    return Flags::getFlag("player_con")->as_float()*2.f + 5.f;
+}
+
 constexpr size_t N_OBJECT = 5;
 
 EntityRef testParent = nullptr;
@@ -313,6 +319,116 @@ void Apps::LunaTesting::init()
 
 
     glLineWidth(3.0f);
+
+
+    // std::string testStr = "value: ${test_recursive}";
+
+    
+    // LogicBlock::parse_string(testStr);
+    // Logger::info(testStr);
+    
+    // Flags::flag("test_recursive2") = "hello 1234";
+    // Logger::info("value: ", Flags::flag("test_recursive")->as_string());
+
+    // Flags::flag("test_recursive2") = "a";
+    // Logger::info("value: ", Flags::flag("test_recursive")->as_string());
+    // float hp = Flags::flag("player max hp")->as_float();
+    // Logger::info("hp: ", hp);
+
+
+    // Flags::flag("player_con") = 2.0f;
+    // hp = Flags::flag("player max hp")->as_float();
+    // Logger::info("hp: ", hp);
+
+    BenchTimer simpleTimer;
+    BenchTimer complexTimer;
+    BenchTimer nestedTimer;
+
+    BenchTimer simpleScriptTimer;
+    BenchTimer complexScriptTimer;
+    BenchTimer nestedScriptTimer;
+    BenchTimer nestedScriptTimer2;
+
+    BenchTimer simpleCPPTimer;
+
+    BenchTimer simpleHookTimer;
+    BenchTimer complexHookTimer;
+    BenchTimer nativeChainTimer;
+    BenchTimer logicChainTimer;
+
+    constexpr size_t N = 2e5;
+
+    float buffer = 0;
+    
+
+    for (int i = 0; i < N; i++)
+    {
+        simpleTimer.start();
+        buffer += Flags::flag("simple expression")->as_float();
+        simpleTimer.stop();
+        complexTimer.start();
+        buffer += Flags::flag("complex expression")->as_float();
+        complexTimer.stop();
+        
+        simpleScriptTimer.start();
+        buffer += Flags::flag("simple script")->as_float();
+        simpleScriptTimer.stop();
+        complexScriptTimer.start();
+        buffer += Flags::flag("complex script")->as_float();
+        complexScriptTimer.stop();
+
+        simpleCPPTimer.start();
+        buffer += cppTest();
+        simpleCPPTimer.stop();
+
+        nestedTimer.start();
+        buffer += Flags::flag("combat_rating")->as_float();
+        nestedTimer.stop();
+
+        nestedScriptTimer.start();
+        buffer += Flags::flag("lua_combat_rating")->as_float();
+        nestedScriptTimer.stop();
+
+        nestedScriptTimer2.start();
+        buffer += Flags::flag("lua_combat_rating_single")->as_float();
+        nestedScriptTimer2.stop();
+
+        simpleHookTimer.start();
+        buffer += Flags::flag("simple hooked expression")->as_float();
+        simpleHookTimer.stop();
+
+        complexHookTimer.start();
+        buffer += Flags::flag("complex hooked expression")->as_float();
+        complexHookTimer.stop();
+
+        nativeChainTimer.start();
+        buffer += Flags::flag("native chain expression")->as_float();
+        nativeChainTimer.stop();
+
+        logicChainTimer.start();
+        buffer += Flags::flag("logic chain expression")->as_float();
+        logicChainTimer.stop();
+    }
+
+
+
+    Logger::info(PRINTVAR(buffer));
+
+    Logger::info("simple operation: ", simpleTimer.getElapsedTime() * 1000.0f, "ms");
+    Logger::info("complex operation: ", complexTimer.getElapsedTime() * 1000.0f, "ms");
+    Logger::info("simple script: ", simpleScriptTimer.getElapsedTime() * 1000.0f, "ms");
+    Logger::info("complex script: ", complexScriptTimer.getElapsedTime() * 1000.0f, "ms");
+
+    Logger::info("cpp function: ", simpleCPPTimer.getElapsedTime() * 1000.0f, "ms");
+
+    Logger::info("nested logic block: ", nestedTimer.getElapsedTime() * 1000.0f, "ms");
+    Logger::info("nested script: ", nestedScriptTimer.getElapsedTime() * 1000.0f, "ms");
+    Logger::info("nested script (single script flag): ", nestedScriptTimer2.getElapsedTime() * 1000.0f, "ms");
+
+    Logger::info("simple operation, 1 native hook: ", simpleHookTimer.getElapsedTime() * 1000.0f, "ms");
+    Logger::info("complex operation, 5 hooks (3 native): ", complexHookTimer.getElapsedTime() * 1000.0f, "ms");
+    Logger::info("simple operation, 6 native hooks: ", nativeChainTimer.getElapsedTime() * 1000.0f, "ms");
+    Logger::info("simple operation, 6 non-native hooks: ", logicChainTimer.getElapsedTime() * 1000.0f, "ms");
 }
 
 

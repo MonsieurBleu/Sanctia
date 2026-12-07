@@ -2498,7 +2498,7 @@ EntityRef Apps::WorldEditorApp::UImenu()
                             auto &f = Loader<Flags>::get("World").getFlagLocal(i.cond);
 
                             if(f->isLogicBlock)
-                                name = UFTconvert.from_bytes(((LogicFlag*)f.flag.get())->logicBlock);
+                                name = UFTconvert.from_bytes(((LogicFlag*)f.flag.get())->getLogicBlock());
                             else if(f->isScripted)
                                 name = UFTconvert.from_bytes(((ScriptFlagBase*)f.flag.get())->luaScriptName);
                             else

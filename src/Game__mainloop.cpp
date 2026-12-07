@@ -69,7 +69,11 @@ void Game::mainloop()
     SanctiaLuaBindings::bindAll(threadState);
     std::thread physicsThreads(&Game::physicsLoop, this);
 
-    std::jthread physicsThreads2(std::bind_front(&Game::physicsLoop2, this));
+    // std::jthread physicsThreads2(std::bind_front(&Game::physicsLoop2, this));
+
+    std::jthread physicsThreads2([this](std::stop_token st) { physicsLoop2(st); });
+
+    // std::jthread physicsThreads2(&Game::physicsLoop2, this);
 
     VulpineNav::NavMesh::Init();
     VulpineNav::NavServer::Init();
@@ -1703,6 +1707,9 @@ void Game::mainloop()
                     auto &move = e.comp<ComplexMovements>();
                     // float smoothMovementInterp = smoothstep(0.f, 0.25f, e.comp<ComplexMovements>().climb.timeSinceGoalMet());
                     float animDur = move.climbAnimSpeed;
+                    
+                    bool isJump = false;
+
                     switch(move.climbType)
                     {
                         case ComplexMovements::ClimbTypeEnum::High :
@@ -1712,13 +1719,21 @@ void Game::mainloop()
                         default : 
                             animDur *= 0.75f;
                         break;
-                    }
-                    float animTime = move.climb.timeSinceGoalMet()/animDur;
 
-                    float posDropIn = linearstep(0.0f, 0.2f, animTime);
+                        case ComplexMovements::ClimbTypeEnum::HighJump :
+                        case ComplexMovements::ClimbTypeEnum::PlatformJump :
+                            isJump = true;
+                            animDur *= 2.f;
+                        break;
+                    }
+                    float animTime = (move.climb.timeSinceGoalMet() - isJump*1.f)/animDur;
+
+                    // float posDropIn = isJump ? linearstep(-0.2f, 0.2f, animTime) : linearstep(0.0f, 0.2f, animTime);
+                    float posDropIn = isJump ? smoothstep(-0.6f/animDur, -0.5f/animDur, animTime) : linearstep(0.0f, 0.2f, animTime);
                     float posDropOff = linearstep(0.5f, 0.8f, animTime);
 
-                    float dirDropIn = linearstep(0.0f, 0.1f, animTime);                    
+                    // float dirDropIn = isJump ? linearstep(-0.8f/animDur, -0.55f/animDur, animTime) : linearstep(0.0f, 0.1f, animTime); 
+                    float dirDropIn = isJump ? smoothstep(-0.8f/animDur, -0.2f/animDur, animTime) : linearstep(0.0f, 0.1f, animTime);                       
                     float dirDropOff = linearstep(0.65f, 0.5f, animTime);
 
                     if(move.climbType == ComplexMovements::ClimbTypeEnum::Low)
@@ -1736,7 +1751,7 @@ void Game::mainloop()
                     
                     vec3 dir = normalize(move.closestEdgeNormal*vec3(1, dirDropOff, 1));
                     m->state.setQuaternion(
-                        slerp(m->state.quaternion, directionToQuat(dir), dirDropIn)
+                        slerp(move.animationInitialRotation, directionToQuat(dir), dirDropIn)
                     );
                 }
                 else

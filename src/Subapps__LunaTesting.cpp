@@ -332,8 +332,6 @@ void Apps::LunaTesting::init()
 
     // Flags::flag("test_recursive2") = "a";
     // Logger::info("value: ", Flags::flag("test_recursive")->as_string());
-
-    Flags::flag("player_con") = 12.0f;
     // float hp = Flags::flag("player max hp")->as_float();
     // Logger::info("hp: ", hp);
 
@@ -352,6 +350,11 @@ void Apps::LunaTesting::init()
     BenchTimer nestedScriptTimer2;
 
     BenchTimer simpleCPPTimer;
+
+    BenchTimer simpleHookTimer;
+    BenchTimer complexHookTimer;
+    BenchTimer nativeChainTimer;
+    BenchTimer logicChainTimer;
 
     constexpr size_t N = 2e5;
 
@@ -389,6 +392,22 @@ void Apps::LunaTesting::init()
         nestedScriptTimer2.start();
         buffer += Flags::flag("lua_combat_rating_single")->as_float();
         nestedScriptTimer2.stop();
+
+        simpleHookTimer.start();
+        buffer += Flags::flag("simple hooked expression")->as_float();
+        simpleHookTimer.stop();
+
+        complexHookTimer.start();
+        buffer += Flags::flag("complex hooked expression")->as_float();
+        complexHookTimer.stop();
+
+        nativeChainTimer.start();
+        buffer += Flags::flag("native chain expression")->as_float();
+        nativeChainTimer.stop();
+
+        logicChainTimer.start();
+        buffer += Flags::flag("logic chain expression")->as_float();
+        logicChainTimer.stop();
     }
 
 
@@ -405,6 +424,11 @@ void Apps::LunaTesting::init()
     Logger::info("nested logic block: ", nestedTimer.getElapsedTime() * 1000.0f, "ms");
     Logger::info("nested script: ", nestedScriptTimer.getElapsedTime() * 1000.0f, "ms");
     Logger::info("nested script (single script flag): ", nestedScriptTimer2.getElapsedTime() * 1000.0f, "ms");
+
+    Logger::info("simple operation, 1 native hook: ", simpleHookTimer.getElapsedTime() * 1000.0f, "ms");
+    Logger::info("complex operation, 5 hooks (3 native): ", complexHookTimer.getElapsedTime() * 1000.0f, "ms");
+    Logger::info("simple operation, 6 native hooks: ", nativeChainTimer.getElapsedTime() * 1000.0f, "ms");
+    Logger::info("simple operation, 6 non-native hooks: ", logicChainTimer.getElapsedTime() * 1000.0f, "ms");
 }
 
 

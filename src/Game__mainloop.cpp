@@ -1041,7 +1041,19 @@ void Game::mainloop()
             
             if(doReload)
             {
+                auto &flagVerList = AssetLoadInfos::assetList["Flag"];
+                for(auto k = flagVerList.begin(); k != flagVerList.end();)
+                {
+                    if(!k->second.size())
+                    {
+                        k = flagVerList.erase(k);
+                    }
+                    else
+                        k++;
+                }
+
                 loadAllInfos<Flag>("Flag");
+                Flags::reportDormantHooks();
                 JoltVulpine::physicsMutex.unlock();
             }
 

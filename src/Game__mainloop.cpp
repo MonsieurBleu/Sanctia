@@ -48,6 +48,8 @@
 #include <EnvironementGenerator.hpp>
 
 #include <Flags.hpp>
+#include "ModManager.hpp"
+
 
 
 void Game::mainloop()
@@ -999,6 +1001,50 @@ void Game::mainloop()
                     i.second.triggerRecompileOnNextRun();
                 }
             }
+        }
+
+        /* Flags Hot Reload*/
+        {
+            bool doReload = false;
+
+            for(auto &j : Loader<Flags>::loadingInfos)
+            {
+                if(Loader<Flags>::loadedAssets[j.first].filewatcher.hasChanged())
+                {
+                    if(!doReload)
+                    {
+                        JoltVulpine::physicsMutex.lock();
+                        doReload = true;
+                        Loader<Flag>::loadedAssets.clear();
+                    }
+
+                    for(auto &k : AssetLoadInfos::assetList["Flag"])
+                    {
+                        for(auto l = k.second.begin(); l < k.second.end(); l++)
+                        {
+                            if(l->file.starts_with(j.second->buff->getSource()))
+                            {
+                                k.second.erase(l);
+                                break;
+                            }
+                        }
+                    }
+
+                    auto filename = j.second->buff->getSource();
+                    j.second->buff = VulpineTextBuffRef(new VulpineTextBuff(filename.c_str()));
+
+                    Loader<Flags>::loadedAssets.erase(j.first);
+                    Loader<Flags>::loadedAssets[j.first] = Loader<Flags>::loadingInfos[j.first]->loadFromInfos();
+
+                }
+            }
+            
+            if(doReload)
+            {
+                loadAllInfos<Flag>("Flag");
+                JoltVulpine::physicsMutex.unlock();
+            }
+
         }
 
         NEW_SPLIT(CONTROL LIST HELPER)

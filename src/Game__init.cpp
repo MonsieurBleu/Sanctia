@@ -12,6 +12,7 @@
 #include <AnimationBlueprint.hpp>
 #include <PhysicsGlobals.hpp>
 #include <Graphics/Shadinclude.hpp>
+#include <User/StructureBinding.hpp>
 
 #include <Settings.hpp>
 #include <Scripting/ScriptInstance.hpp>
@@ -35,6 +36,8 @@ void Game::init(int paramSample)
     Logger::init();
     NOTIF_MESSAGE("GPU : ", glGetString(GL_RENDERER));
     NOTIF_MESSAGE("OpenGL version supported : ", glGetString(GL_VERSION));
+
+    FlagOperator::BindAll();
     
     WidgetBox::tabbingSpacingScale = vec2(2.0);
     // Shadinclude::shaderDefines += "#define USE_TOON_SHADING\n";

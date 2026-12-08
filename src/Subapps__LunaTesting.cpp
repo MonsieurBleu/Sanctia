@@ -375,10 +375,10 @@ void Apps::LunaTesting::init()
         complexTimer.stop();
         
         simpleScriptTimer.start();
-        buffer += Flags::flag("simple script")->as_float();
+        buffer += Flags::flag("simple_script")->as_float();
         simpleScriptTimer.stop();
         complexScriptTimer.start();
-        buffer += Flags::flag("complex script")->as_float();
+        buffer += Flags::flag("complex_script")->as_float();
         complexScriptTimer.stop();
 
         simpleCPPTimer.start();

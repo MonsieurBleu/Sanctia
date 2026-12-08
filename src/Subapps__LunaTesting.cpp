@@ -356,6 +356,10 @@ void Apps::LunaTesting::init()
     BenchTimer nativeChainTimer;
     BenchTimer logicChainTimer;
 
+    BenchTimer vectorTimer;
+    BenchTimer entityTimer;
+    Flags::flag("bench_target") = GG::playerEntity;
+
     constexpr size_t N = 2e5;
 
     float buffer = 0;
@@ -371,10 +375,10 @@ void Apps::LunaTesting::init()
         complexTimer.stop();
         
         simpleScriptTimer.start();
-        buffer += Flags::flag("simple script")->as_float();
+        buffer += Flags::flag("simple_script")->as_float();
         simpleScriptTimer.stop();
         complexScriptTimer.start();
-        buffer += Flags::flag("complex script")->as_float();
+        buffer += Flags::flag("complex_script")->as_float();
         complexScriptTimer.stop();
 
         simpleCPPTimer.start();
@@ -408,8 +412,15 @@ void Apps::LunaTesting::init()
         logicChainTimer.start();
         buffer += Flags::flag("logic chain expression")->as_float();
         logicChainTimer.stop();
-    }
 
+        vectorTimer.start();
+        buffer += Flags::flag("vector expression")->as_vec3().x;
+        vectorTimer.stop();
+
+        entityTimer.start();
+        buffer += Flags::flag("entity expression")->as_float();
+        entityTimer.stop();
+    }
 
 
     Logger::info(PRINTVAR(buffer));
@@ -429,6 +440,10 @@ void Apps::LunaTesting::init()
     Logger::info("complex operation, 5 hooks (3 native): ", complexHookTimer.getElapsedTime() * 1000.0f, "ms");
     Logger::info("simple operation, 6 native hooks: ", nativeChainTimer.getElapsedTime() * 1000.0f, "ms");
     Logger::info("simple operation, 6 non-native hooks: ", logicChainTimer.getElapsedTime() * 1000.0f, "ms");
+    Logger::info("vec3/quat expression (vec3 logic flag): ", vectorTimer.getElapsedTime() * 1000.0f, "ms");
+    Logger::info("entity check + vec3 distance (float logic flag): ", entityTimer.getElapsedTime() * 1000.0f, "ms");
+
+    Logger::info("test no value: ", Flags::flag("test no value")->as_string());
 }
 
 

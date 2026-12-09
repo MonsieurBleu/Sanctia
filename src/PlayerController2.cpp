@@ -238,19 +238,19 @@ void PlayerController2::init()
 
     ComponentModularity::addChild(*EDITOR::MENUS::GameScreen, staminaBar);
 
-
     inputList.push_back(&
         InputManager::addEventInput(
-            "climb", GLFW_KEY_SPACE, 0, GLFW_PRESS, [&]() {
+            "Jump", GLFW_KEY_SPACE, 0, GLFW_PRESS, [&]() {
                 auto &move = GG::playerEntity->comp<ComplexMovements>();
                 auto &depl = GG::playerEntity->comp<Movement>();
                 auto &state = GG::playerEntity->comp<State3D>();
 
-                if(distance(move.closestSurface.y, state.position.y) > 0.5f)
-                {
-                    move.climb.setGoal(true);
-                }
-                else if(depl.grounded.get())
+                // if(distance(move.closestSurface.y, state.position.y) > 0.5f)
+                // {
+                //     move.climb.setGoal(true);
+                // }
+                // else 
+                if(depl.grounded.get())
                 {
                     // if(depl.grounded.timeSinceChange() > 0.25)
                         move.jump.setGoal(true);
@@ -258,6 +258,21 @@ void PlayerController2::init()
                 else if(distance(move.closestWall, state.position) > 0.1f)
                 {
                     move.wallJump.setGoal(true);
+                }
+            },
+            isControllerActive, false)
+    );    
+
+    inputList.push_back(&
+        InputManager::addEventInput(
+            "climb", GLFW_KEY_E, 0, GLFW_PRESS, [&]() {
+                auto &move = GG::playerEntity->comp<ComplexMovements>();
+                auto &depl = GG::playerEntity->comp<Movement>();
+                auto &state = GG::playerEntity->comp<State3D>();
+
+                if(distance(move.closestSurface.y, state.position.y) > 0.5f)
+                {
+                    move.climb.setGoal(true);
                 }
             },
             isControllerActive, false)

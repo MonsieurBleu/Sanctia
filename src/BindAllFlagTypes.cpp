@@ -1,35 +1,22 @@
-#include <glm/glm.hpp>
-#define GLM_ENABLE_EXPERIMENTAL
+#include <SanctiaEntity.hpp>
+
 #include <glm/gtx/string_cast.hpp>
 
 #include <User/StructureBinding.hpp>
+
+#include <Flags.hpp>
 
 using namespace glm;
 
 void FlagOperator::BindAll()
 {
     VulpineBind<FlagOperator>
-        ::Binder<float>(FlagOperator({
-            .isUnary = true,
-            .as_bool  = [](void *d){return *((float*)d) != 0.f;},
-            .as_int   = [](void *d){return *((float*)d);},
-            .as_float = [](void *d){return *((float*)d);},
-            .as_vec2  = [](void *d){return vec2(*((float*)d));},
-            .as_vec3  = [](void *d){return vec3(*((float*)d));},
-            .as_string = [](void *d){return std::to_string(*(float*)d);}
-        }))
+        ::Binder<float>(FlagOperator(FlagData::FLOAT))
             .virtualMember<float>("abs", [](float *f){return abs(*f);})
     ;
     
     VulpineBind<FlagOperator>
-        ::Binder<vec2>(FlagOperator({
-            .isUnary = true,
-            .as_int = [](void *d){return ((vec2*)d)->x;},
-            .as_float = [](void *d){return ((vec2*)d)->x;},
-            .as_vec2 = [](void *d){return *(vec2*)d;},
-            .as_vec3 = [](void *d){return *(vec3*)d;},
-            .as_string = [](void *d){return glm::to_string(*(vec2*)d);}
-        }))
+        ::Binder<vec2>(FlagOperator(FlagData::VEC2))
             .member<&vec2::x>()
             .member<&vec2::y>()
             .virtualMember<vec3>("xxx", [](vec2 *v){return vec3(v->x, v->x, v->x);})
@@ -50,14 +37,7 @@ void FlagOperator::BindAll()
     ;
 
     VulpineBind<FlagOperator>
-        ::Binder<vec3>(FlagOperator({
-            .isUnary = true,
-            .as_int = [](void *d){return ((vec3*)d)->x;},
-            .as_float = [](void *d){return ((vec3*)d)->x;},
-            .as_vec2 = [](void *d){return vec2(*((vec3*)d));},
-            .as_vec3 = [](void *d){return *(vec3*)d;},
-            .as_string = [](void *d){return glm::to_string(*(vec3*)d);}
-        }))
+        ::Binder<vec3>(FlagOperator(FlagData::VEC3))
             .member<&vec3::x>()
             .member<&vec3::y>()
             .member<&vec3::z>()

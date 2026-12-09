@@ -959,7 +959,7 @@ void Game::physicsLoop2(std::stop_token stop_token)
 
                     // if(inJump)
 
-                    float doNewAirMethode = false;
+                    float doNewAirMethode = true;
 
                     if(doNewAirMethode)
                     {
@@ -967,13 +967,13 @@ void Game::physicsLoop2(std::stop_token stop_token)
 
                         float t = m.jump.timeSinceGoalMet();
                         // Current velocity
-                        vec3 v = depl.direction.current*depl.speed.current*8.f; 
+                        vec3 v = depl.direction.current*depl.speed.current; 
 
                         // Entity Acceleration
                         vec3 d = depl.direction.goal*depl.speed.goal;
 
                         // Gravity Acceleration
-                        vec3 g = vec3(0, -1, 0);
+                        vec3 g = vec3(0, -8, 0);
 
                         float dt = 1.f/JoltVulpine::physicsTicks.freq;
 
@@ -984,6 +984,7 @@ void Game::physicsLoop2(std::stop_token stop_token)
                         // NOTIF_MESSAGE(
                         //     PRINTVAR(Vvec3(g/dt)),
                         //     PRINTVAR(Vvec3(d/dt)),
+                        //     PRINTVAR(Vvec3(v)),
                         //     PRINTVAR(vel)
                         // )
 

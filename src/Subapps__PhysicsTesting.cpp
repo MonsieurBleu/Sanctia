@@ -10,6 +10,8 @@ PlayerController2 playerControl;
 
 #include <User/StructureBinding.hpp>
 
+#include <Flags.hpp>
+
 Apps::PhysicsTestingApp::PhysicsTestingApp() : SubApps("Physics Testing")
 {
     inputs.push_back(&
@@ -85,7 +87,6 @@ bool dither(ivec2 uvi, int lod)
         default : return uvi.x%(1<<lod) == 0 && uvi.y%(1<<lod) == 0;
     }
 }
-
 
 ObjectGroupRef models[4];
 ObjectGroupRef grass;
@@ -254,31 +255,7 @@ void Apps::PhysicsTestingApp::init()
 
     GrassGenerator::active = true;
 
-    // WorldEnvironementGenerator::chunkSize = 16 * 2;
-
-    // WorldEnvironementGenerator::init();
-
-    // const int it = 128;
-
-    // for(int i = 0; i < it*it; i++)
-    // {
-    //     ComponentModularity::addChild(*appRoot, newEntity("World Environement Generator - Chunk", EntityGroupInfo()));
-    // }
-
-    // WorldEnvironementGenerator::reGenerate(vec2(-2048), vec2(2048));
-
-    // WorldEnvironementGenerator::multiFrameGen::refresh();
-
-
-    vec3 interestingVector = vec3(6, 7, 8);
-
-    VulpineBind<FlagOperator>::Iterator i(&interestingVector);
-
-    // for(auto &j : i.getNode()->branches)
-    // {
-    //     auto k = i.branch(std::string(j.first).c_str());
-    //     std::cout << k.getNode()->name << " : " << j.first << " = " << k.getNode()->as_string(k.getData()) << "\n";
-    // }
+    NOTIF_MESSAGE(Loader<Flag>::get("AccessTest")->as_string())
 }
 
 void Apps::PhysicsTestingApp::update()

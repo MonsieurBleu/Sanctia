@@ -23,6 +23,8 @@
 
 #include <User/Options.hpp>
 
+#include <Flags.hpp>
+
 Game::Game(GLFWwindow *window) : App(window, new DefferedBuffer(globals.renderSizeAddr()))
 {
     // defferedBuffer = static_cast<DefferedBuffer *>(renderBuffer);

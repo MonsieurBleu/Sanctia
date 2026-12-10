@@ -364,6 +364,8 @@ void Apps::LunaTesting::init()
 
     float buffer = 0;
     
+    auto missingFlag = Flags::flag("missing")->as_float();
+    Logger::info(PRINTVAR(missingFlag));
 
     for (int i = 0; i < N; i++)
     {
@@ -444,6 +446,8 @@ void Apps::LunaTesting::init()
     Logger::info("entity check + vec3 distance (float logic flag): ", entityTimer.getElapsedTime() * 1000.0f, "ms");
 
     Logger::info("test no value: ", Flags::flag("test no value")->as_string());
+    Logger::info("test8: ", Flags::flag("test8")->as_string());
+    Logger::info("test9: ", Flags::flag("test9")->as_string());
 }
 
 

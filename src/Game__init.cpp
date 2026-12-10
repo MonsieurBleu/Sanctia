@@ -25,6 +25,8 @@
 
 #include <Flags.hpp>
 
+#include <nlohmann/json.hpp>
+
 Game::Game(GLFWwindow *window) : App(window, new DefferedBuffer(globals.renderSizeAddr()))
 {
     // defferedBuffer = static_cast<DefferedBuffer *>(renderBuffer);
@@ -288,6 +290,15 @@ void Game::init(int paramSample)
     Option::init();
     Option::apply();
 
+#ifdef SANCTIA_DEBUG
+    // BenchTimer declarationsDumpTimer("declarationsDumpTimer");
+    // declarationsDumpTimer.start();
+    nlohmann::json j;
+    LogicBlock::dumpDeclarations(j);
+    std::ofstream("vflags.json") << j.dump(2);
+    // declarationsDumpTimer.stop();
+    // Logger::debug(declarationsDumpTimer);
+#endif
 
     Loader<MeshMaterial>::get("basicHelper");
     Loader<MeshMaterial>::get("basicHelperInstanced");

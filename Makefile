@@ -34,19 +34,19 @@ run-windows-debug :
 	@cd Sanctia-Release && winedbg --gdb  ./Sanctia_WIN64.exe
 
 build-debug : 
-	@$(MAKE) -C ./Engine game $(MAKE_FLAGS) $(MAKE_PARALLEL) OPTFLAGS="-g"
+	@$(MAKE) -C ./Engine game $(MAKE_FLAGS) $(MAKE_PARALLEL) OPTFLAGS="-g -DSANCTIA_DEBUG"
 
 build-debug-light : 
-	@$(MAKE) -C ./Engine game $(MAKE_FLAGS) $(MAKE_PARALLEL_LIGHT) OPTFLAGS="-g"
+	@$(MAKE) -C ./Engine game $(MAKE_FLAGS) $(MAKE_PARALLEL_LIGHT) OPTFLAGS="-g -DSANCTIA_DEBUG"
 
 build-debug-linear : 
-	@$(MAKE) -C ./Engine game $(MAKE_FLAGS) OPTFLAGS="-g"
+	@$(MAKE) -C ./Engine game $(MAKE_FLAGS) OPTFLAGS="-g -DSANCTIA_DEBUG"
 
 build-debug-fast :
-	@$(MAKE) -C ./Engine game $(MAKE_FLAGS) $(MAKE_PARALLEL) OPTFLAGS="-g -O3 -ffast-math"
+	@$(MAKE) -C ./Engine game $(MAKE_FLAGS) $(MAKE_PARALLEL) OPTFLAGS="-g -O3 -ffast-math -DSANCTIA_DEBUG"
 
 build-debug-fast-light :
-	@$(MAKE) -C ./Engine game $(MAKE_FLAGS) $(MAKE_PARALLEL_LIGHT) OPTFLAGS="-g -O3 -ffast-math"
+	@$(MAKE) -C ./Engine game $(MAKE_FLAGS) $(MAKE_PARALLEL_LIGHT) OPTFLAGS="-g -O3 -ffast-math -DSANCTIA_DEBUG"
 
 build-release : 
 	@$(MAKE) -C ./Engine game $(MAKE_FLAGS) $(MAKE_PARALLEL) OPTFLAGS="-O3 -ffast-math -Os"

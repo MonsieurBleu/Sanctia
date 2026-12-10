@@ -256,6 +256,39 @@ void Apps::PhysicsTestingApp::init()
     GrassGenerator::active = true;
 
     NOTIF_MESSAGE(Loader<Flag>::get("AccessTest")->as_string())
+
+
+
+    std::string flags[] = {
+        "AccessTestBenchmark0", 
+        "AccessTestBenchmark1", 
+        "AccessTestBenchmark2", 
+        "AccessTestBenchmark3", 
+        "AccessTestBenchmark4",
+        "lua_AccessTestBenchmark0",
+        "lua_AccessTestBenchmark1"
+    };
+    const int it = 200e3;
+    // const int it = 1;
+    float acc = 0;
+
+    vec3 test = vec3(1, 5, 3);
+
+    for(auto &i : flags)
+    {
+        BenchTimer timer(i);
+
+        for(int j = 0; j < it; j++)
+        {
+            timer.start();
+            acc += Loader<Flag>::get(i)->as_float();
+            timer.stop();
+        }
+        
+        NOTIF_MESSAGE(i, PRINTVAR(timer.getElapsedTime()*1000.f), PRINTVAR(timer.getLastAvg()))
+    }
+
+    NOTIF_MESSAGE(acc)
 }
 
 void Apps::PhysicsTestingApp::update()

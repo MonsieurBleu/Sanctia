@@ -61,6 +61,7 @@ void Apps::CharaApp::init()
 
     {
         auto m = Loader<ObjectGroup>::get("Hair Test").copy();
+        // auto m = Loader<ObjectGroup>::get("Bastian Hair LOD0").copy();
         EntityModel m2 = newObjectGroup();
         m2->add(m);
         hairDemoEntity = newEntity("Hair Demo", HairInfos(), m2);
@@ -74,7 +75,9 @@ void Apps::CharaApp::init()
         ComponentModularity::addChild(*appRoot, beardDemoEntity);
     }
 
-    hairDemo = Loader<ObjectGroup>::get("Mannequin Wig").copy();
+    // hairDemo = Loader<ObjectGroup>::get("Mannequin Wig").copy();
+    hairDemo = Loader<ObjectGroup>::get("Bastian Head LOD0").copy();
+    // hairDemo = Loader<ObjectGroup>::get("Bastian Hair LOD0").copy();
     hairDemo->propagateHideStatus();
     globals.getScene()->add(hairDemo);
 

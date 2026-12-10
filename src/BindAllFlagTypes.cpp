@@ -13,6 +13,7 @@ void FlagOperator::BindAll()
     VulpineBind<FlagOperator>
         ::Binder<float>(FlagOperator(FlagData::FLOAT))
             .virtualMember<float>("abs", [](float *f){return abs(*f);})
+            .member<float>("doNothing", [](float *f){return f;})
     ;
     
     VulpineBind<FlagOperator>

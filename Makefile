@@ -35,7 +35,7 @@ run-debug :
 ifeq ($(OS),Windows_NT)
 	@cd Sanctia-Release && gdb $(GEXEC)
 else
-	@cd Sanctia-Release && LD_LIBRARY_PATH=$$PWD/lib gdb ./$(GEXEC)
+	@cd Sanctia-Release && LD_LIBRARY_PATH=$$PWD/lib gdb ./$(GEXEC_DEBUG)
 endif
 
 run-windows : 

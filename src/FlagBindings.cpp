@@ -14,7 +14,7 @@
 using namespace glm;
 
 template<typename Vec>
-static float component(Vec *v, int i)
+static float vecComponent(Vec *v, int i)
 {
     if constexpr (std::is_arithmetic_v<Vec>)
         return float(*v);
@@ -49,15 +49,24 @@ static void bindSwizzles(const char *components)
             switch (length)
             {
                 case 1 : VulpineBind<FlagOperator>::Binder<Vec>().template virtualMember<Vec>(key, [](Vec *v){return *v;}); break;
-                case 2 : VulpineBind<FlagOperator>::Binder<Vec>().template virtualMember<vec2>(key, [a, b](Vec *v){return vec2(component(v, a), component(v, b));}); break;
-                case 3 : VulpineBind<FlagOperator>::Binder<Vec>().template virtualMember<vec3>(key, [a, b, c](Vec *v){return vec3(component(v, a), component(v, b), component(v, c));}); break;
-                case 4 : VulpineBind<FlagOperator>::Binder<Vec>().template virtualMember<vec4>(key, [a, b, c, d](Vec *v){return vec4(component(v, a), component(v, b), component(v, c), component(v, d));}); break;
+                case 2 : VulpineBind<FlagOperator>::Binder<Vec>().template virtualMember<vec2>(key, [a, b](Vec *v){return vec2(vecComponent(v, a), vecComponent(v, b));}); break;
+                case 3 : VulpineBind<FlagOperator>::Binder<Vec>().template virtualMember<vec3>(key, [a, b, c](Vec *v){return vec3(vecComponent(v, a), vecComponent(v, b), vecComponent(v, c));}); break;
+                case 4 : VulpineBind<FlagOperator>::Binder<Vec>().template virtualMember<vec4>(key, [a, b, c, d](Vec *v){return vec4(vecComponent(v, a), vecComponent(v, b), vecComponent(v, c), vecComponent(v, d));}); break;
             }
         }
     }
 }
+
 void FlagOperator::BindAll()
 {
+    VulpineBind<FlagOperator>
+        ::Binder<bool>(FlagOperator(FlagData::BOOL))
+    ;
+
+    VulpineBind<FlagOperator>
+        ::Binder<std::string>(FlagOperator(FlagData::STRING))
+    ;
+
     VulpineBind<FlagOperator>
         ::Binder<float>(FlagOperator(FlagData::FLOAT))
             .virtualMember<float>("abs", [](float *f){return abs(*f);})
@@ -136,5 +145,134 @@ void FlagOperator::BindAll()
             .virtualMember<quat>("normalize", [](quat *q){return normalize(*q);})
             .virtualMember<quat>("conjugate", [](quat *q){return conjugate(*q);})
             .virtualMember<quat>("inverse", [](quat *q){return inverse(*q);})
+    ;
+
+    VulpineBind<FlagOperator>
+        ::Binder<EntityInfos>()
+            .member<&EntityInfos::name>()
+    ;
+
+    VulpineBind<FlagOperator>
+        ::Binder<EntityGroupInfo>()
+            .member<&EntityGroupInfo::parent>()
+    ;
+
+    VulpineBind<FlagOperator>
+        ::Binder<State3D>()
+            .member<&State3D::isActive>()
+            .member<&State3D::position>()
+            .member<&State3D::rotation>()
+            .member<&State3D::scale>()
+    ;
+
+    VulpineBind<FlagOperator>
+        ::Binder<HierarchyState3D>()
+            .member<&HierarchyState3D::isActive>()
+            .member<&HierarchyState3D::position>()
+            .member<&HierarchyState3D::rotation>()
+            .member<&HierarchyState3D::scale>()
+            .virtualMember<int>("type", [](HierarchyState3D * e){return (int)e->type;})
+    ;
+
+    VulpineBind<FlagOperator>
+        ::Binder<SoftGoal<vec3>>()
+            .member<&SoftGoal<vec3>::goal>()
+            .member<&SoftGoal<vec3>::current>()
+    ;
+
+    VulpineBind<FlagOperator>
+        ::Binder<SoftGoal<float>>()
+            .member<&SoftGoal<float>::goal>()
+            .member<&SoftGoal<float>::current>()
+    ;
+
+    VulpineBind<FlagOperator>
+        ::Binder<HardGoal<bool>>()
+            .member<bool>("goal", [](HardGoal<bool> *g){return (bool *)&g->getGoal();})
+            .member<bool>("current", [](HardGoal<bool> *g){return (bool *)&g->getCurrent();})
+            .virtualMember<bool>("isGoalMet", [](HardGoal<bool> *g){return g->isGoalMet();})
+            .virtualMember<float>("timeSinceGoalChange", [](HardGoal<bool> *g){return g->timeSinceGoalChange();})
+            .virtualMember<float>("timeSinceGoalMet", [](HardGoal<bool> *g){return g->timeSinceGoalMet();})
+    ;
+
+    VulpineBind<FlagOperator>
+        ::Binder<Movement>()
+            .member<&Movement::look>()
+            .member<&Movement::direction>()
+            .member<&Movement::speed>()
+            .member<&Movement::grounded>()
+            .member<&Movement::sprint>()
+            .member<&Movement::walkSpeed>()
+            .member<&Movement::jogSpeed>()
+            .member<&Movement::sprintSpeed>()
+            .member<&Movement::speedSteps>()
+            .member<&Movement::currentSpeedStep>()
+    ;
+
+    VulpineBind<FlagOperator>
+        ::Binder<ComplexMovements>()
+            .member<&ComplexMovements::climbAnimSpeed>()
+            .member<&ComplexMovements::closestSurface>()
+            .member<&ComplexMovements::closestEdge>()
+            .member<&ComplexMovements::closestEdgeNormal>()
+            .member<&ComplexMovements::closestWall>()
+            .member<&ComplexMovements::closestWallNormal>()
+            .member<&ComplexMovements::animationInitialPosition>()
+            .member<&ComplexMovements::animationInitialRotation>()
+            .member<&ComplexMovements::lastWallJumpDirection>()
+            .member<&ComplexMovements::climb>()
+            .member<&ComplexMovements::jump>()
+            .member<&ComplexMovements::wallJump>()
+    ;
+
+    VulpineBind<FlagOperator>
+        ::Binder<Gauge>()
+            .member<&Gauge::min>()
+            .member<&Gauge::max>()
+            .member<&Gauge::current>()
+            .virtualMember<float>("fraction", [](Gauge *g){return g->getFraction();})
+    ;
+
+    VulpineBind<FlagOperator>
+        ::Binder<Gauges>()
+            .member<&Gauges::fatigue>()
+            .member<&Gauges::stamina>()
+    ;
+
+    #define component(T) \
+            member<T>(#T,  \
+                [](EntityRef *e) \
+                { return e and e->get() and e->get()->has<T>() ? &e->get()->comp<T>() : nullptr;} \
+            ) \
+            .virtualMember<bool>("has"#T,  \
+                [](EntityRef *e){return e and e->get() and e->get()->has<T>();} \
+            )
+
+    #define componentCategory(c) \
+            member<int>("id_"#c, [](EntityRef *e){return e and e->get() ? &e->get()->ids[ComponentCategory:: c] : nullptr;})
+
+    VulpineBind<FlagOperator>
+        ::Binder<EntityRef>(FlagOperator(FlagData::ENTITY))
+            .member<std::string>("name", [](EntityRef *e){return e and e->get() ? &e->get()->comp<EntityInfos>().name : nullptr;})
+            .componentCategory(ENTITY_LIST)
+            .componentCategory(DATA_DYNAMIC)  
+            .componentCategory(DATA_HIERARCHY)
+            .componentCategory(UI)
+            .componentCategory(GRAPHIC)            
+            .componentCategory(GRAPHIC_DYNAMIC)    
+            .componentCategory(PHYSIC)            
+            .componentCategory(PHYSIC_DYNAMIC)   
+            .componentCategory(SOUND)             
+            .componentCategory(NAVIGATION)         
+            .componentCategory(AI)                 
+            .componentCategory(SCRIPTING)
+            .component(EntityInfos)
+            .component(EntityGroupInfo)
+            .component(State3D)
+            .component(HierarchyState3D)
+            .component(Movement)
+            .component(ComplexMovements)
+            .component(Gauges)
+            .component(Target)
     ;
 }

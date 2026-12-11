@@ -63,6 +63,7 @@ void FlagOperator::BindAll()
         auto binder = VulpineBind<FlagOperator>
             ::Binder<float>(FlagOperator(FlagData::FLOAT))
                 .virtualMember<float>("abs", [](float *f){return abs(*f);})
+                .member<float>("doNothing", [](float *f){return f;})
         ;
         bindSwizzles<float, 1, 1>(binder);
     }

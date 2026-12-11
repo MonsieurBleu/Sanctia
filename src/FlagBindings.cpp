@@ -64,16 +64,18 @@ void FlagOperator::BindAll()
             ::Binder<float>(FlagOperator(FlagData::FLOAT))
                 .virtualMember<float>("abs", [](float *f){return abs(*f);})
                 .member<float>("doNothing", [](float *f){return f;})
+                .member<float>("x", [](float *f){return f;})
         ;
-        bindSwizzles<float, 1, 1>(binder);
+        bindSwizzles<float, 1, 2>(binder);
     }
 
     {
         auto binder = VulpineBind<FlagOperator>
             ::Binder<int>(FlagOperator(FlagData::INT))
                 .virtualMember<int>("abs", [](int *i){return abs(*i);})
+                .member<int>("x", [](int *i){return i;})
         ;
-        bindSwizzles<int, 1, 1>(binder);
+        bindSwizzles<int, 1, 2>(binder);
     }
     
     {

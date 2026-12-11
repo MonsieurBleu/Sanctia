@@ -278,6 +278,8 @@ void Apps::PhysicsTestingApp::init()
     {
         BenchTimer timer(i);
 
+        acc += Loader<Flag>::get(i)->as_float();
+
         for(int j = 0; j < it; j++)
         {
             timer.start();

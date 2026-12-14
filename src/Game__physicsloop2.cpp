@@ -954,90 +954,10 @@ void Game::physicsLoop2(std::stop_token stop_token)
                     globals.simulationTime.speed / JoltVulpine::physicsTicks.freq
                 );
 
-                if(depl.grounded.get() and not inJump)
-                {
-                    // if(JoltVulpine::useVelocityBasedMovement)
-                    if(true)
-                    {   
-                        vec3 dir = depl.direction.goal;
-
-                        // Prevent "bouncing" when descending on a slope
-                        dir.y = -smoothstep(0.98f, 0.95f, slopeDir)*max(depDotNormal, 0.f);
-
-                        interface.SetLinearVelocity(body, Vvec3(dir*speed));
-                        interface.SetMaxLinearVelocity(body, speed*length(depl.direction.goal));
-
-                        // NOTIF_MESSAGE(dir)
-                    }
-                    else
-                    {
-                        interface.AddForce(body, Vvec3(accSpeedFactor * depl.direction.goal * 1.f * 5e5f * smoothstep(0.f, 0.5f, depl.grounded.timeSinceChange())));
-                        // interface.SetMaxLinearVelocity(body, speed);
-                    }
-                }
-                else
-                {
-                    // Vvec3 dir = depl.direction.goal*depl.walkSpeed;
-                    // dir.y = depl.direction.current.y;
-                    // interface.SetLinearVelocity(body, dir);
-
-                    // float airSpeedFactor = 1e6f * smoothstep(depl.walkSpeed, 0.f, depl.speed.current);
-                    // float airSpeedFactor = 100.f;
-                    // interface.AddForce(body, Vvec3(accSpeedFactor * depl.direction.goal * airSpeedFactor));
-
-                    // if(inJump)
-
-                    float doNewAirMethode = true;
-
-                    if(doNewAirMethode)
-                    {
-                        auto &m =  e.comp<ComplexMovements>();
-
-                        float t = m.jump.timeSinceGoalMet();
-                        // Current velocity
-                        vec3 v = depl.direction.current*depl.speed.current; 
-
-                        // Entity Acceleration
-                        vec3 d = depl.direction.goal*depl.speed.goal;
-
-                        // Gravity Acceleration
-                        vec3 g = vec3(0, -8, 0);
-
-                        float dt = 1.f/JoltVulpine::physicsTicks.freq;
-
-                        // Vvec3 vel = v + g*dt;
-
-                        Vvec3 vel = v + (d+g)*dt;
-
-                        // NOTIF_MESSAGE(
-                        //     PRINTVAR(Vvec3(g/dt)),
-                        //     PRINTVAR(Vvec3(d/dt)),
-                        //     PRINTVAR(Vvec3(v)),
-                        //     PRINTVAR(vel)
-                        // )
-
-                        vel = Flags::getFlag("AirVelocity")->as_vec3();
-
-                        interface.SetLinearVelocity(body, vel);
-
-                        interface.SetGravityFactor(body, 0.f);
-
-                        interface.SetMaxLinearVelocity(body, 1e3f);
-                    }
-                    else
-                    {
-                        interface.SetMaxLinearVelocity(
-                            body, 
-                            mix(15.f, 1e3f, smoothstep(0.25f, 1.f, depl.grounded.timeSinceChange()))
-                        
-                        );
-
-                        interface.SetGravityFactor(body, 3.f);
-                    }
-
-                    
-                }
-
+                Vvec3 velocity = Flags::getFlag("Velocity")->as_vec3();
+                interface.SetLinearVelocity(body, velocity);
+                interface.SetMaxLinearVelocity(body, length(vec3(velocity)));
+                
                 if(stepVy > 0.f)
                 {
                     JPH::Vec3 v = interface.GetLinearVelocity(body);
@@ -1046,7 +966,7 @@ void Game::physicsLoop2(std::stop_token stop_token)
                     interface.SetMaxLinearVelocity(body, max(speed, v.Length()));
                 }
 
-                // interface.SetGravityFactor(body, 3.f);
+                interface.SetGravityFactor(body, 0.f);
             }
         });
 

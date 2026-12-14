@@ -249,10 +249,6 @@ void Apps::PhysicsTestingApp::init()
     
     // JoltVulpine::jPhysicsSystem->OptimizeBroadPhase();
 
-    JoltVulpine::enablePhysics = true;
-    globals.simulationTime.resume();
-
-
     GrassGenerator::active = true;
 
     NOTIF_MESSAGE(Loader<Flag>::get("AccessTest")->as_string())
@@ -291,6 +287,10 @@ void Apps::PhysicsTestingApp::init()
     }
 
     NOTIF_MESSAGE(acc)
+
+
+    JoltVulpine::enablePhysics = true;
+    globals.simulationTime.resume();
 }
 
 void Apps::PhysicsTestingApp::update()
@@ -333,8 +333,11 @@ void Apps::PhysicsTestingApp::update()
 void Apps::PhysicsTestingApp::clean()
 {
     globals.simulationTime.pause();
-    globals.simulationTime.speed = 1.f;
     JoltVulpine::enablePhysics = false;
+    globals.simulationTime.speed = 1.f;
+
+    // Wait for physics thread loop to finish
+    JoltVulpine::physicsMutex.lock(); JoltVulpine::physicsMutex.unlock();
 
     globals.currentCamera->setMouseFollow(false);
     globals.currentCamera->setPosition(vec3(0));

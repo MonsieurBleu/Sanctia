@@ -908,12 +908,6 @@ void WorldEnvironementGenerator::generateChunk(ivec2 iuv)
         }
 }
 
-vec2 linearstep(vec2 e0, vec2 e1, vec2 x)
-{
-    return clamp((x - e0)/(e1 - e0), 0.f, 1.f);
-}
-
-
 void WorldEnvironementGenerator::reGenerate(vec2 minp, vec2 maxp)
 {
     if(!active) return;

@@ -34,6 +34,7 @@ int main()
     // loadAllModdedAssetsInfos("data");
     // loadAllModdedAssetsInfos("shader");
     LogicBlock::registerAllFunctions();
+    FlagOperator::BindAll();
     loadAllModdedAssetsInfos("./");
 
     int ret = launchGame(&game, winname, 5);

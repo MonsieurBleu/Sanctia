@@ -37,7 +37,27 @@
 #include "Navigation/NavServer.hpp"
 #include "JoltIntegration/ClimbProbe.hpp"
 
+#include <Flags.hpp>
+
 // JPH::AssertFailedFunction JPH::AssertFailed;
+
+EntityRef getRef(Entity &e)
+{
+    if(
+        !e.has<EntityGroupInfo>() or
+        !e.comp<EntityGroupInfo>().parent or 
+        !e.comp<EntityGroupInfo>().parent->has<EntityGroupInfo>() or
+        e.comp<EntityGroupInfo>().parent->comp<EntityGroupInfo>().children.empty()
+    )
+        return nullptr;
+
+    for(auto i : e.comp<EntityGroupInfo>().parent->comp<EntityGroupInfo>().children)
+        if(*i == e)
+            return i;
+
+    return nullptr;
+}
+
 
 namespace
 {
@@ -435,6 +455,8 @@ void Game::physicsLoop2(std::stop_token stop_token)
         float accSpeedFactor = 1.f/(60.f * globals.simulationTime.speed/JoltVulpine::physicsTicks.freq);
         JoltVulpine::jPhysicsSystem->Update(globals.simulationTime.speed/JoltVulpine::physicsTicks.freq, cCollisionSteps, &temp_allocator, &job_system);
         JoltVulpine::physicsWorldUpdateTimer.stop();
+
+        Flags::getFlag("PhysicsDelta") = 1.f/JoltVulpine::physicsTicks.freq;
         
         /* ........ POST PHYSIC UPDATE SYSTEMS ........ */
 
@@ -553,6 +575,10 @@ void Game::physicsLoop2(std::stop_token stop_token)
                 initialazing wall jump
             */
             vec3 toWall = state.position-move.closestWall;
+
+            if(move.wallJump.getGoal() and move.wallJump.timeSinceGoalChange() > 0.1)
+                move.wallJump.setGoal(false);
+
             if(move.wallJump.getGoal() and not depl.grounded.get() and dot(toWall, toWall) > 0.25f)
             {
                 vec3 toWall2 = normalize(vec3(1, 0, 1)*toWall);
@@ -817,6 +843,8 @@ void Game::physicsLoop2(std::stop_token stop_token)
         {
             if(!body.IsInvalid())
             {
+                Flags::getFlag("ectx") = getRef(e);
+
                 Vvec3 vel = JoltVulpine::jPhysicsSystem->GetBodyInterface().GetLinearVelocity(body);
                 
                 auto &depl = e.comp<Movement>();
@@ -988,9 +1016,13 @@ void Game::physicsLoop2(std::stop_token stop_token)
                         //     PRINTVAR(vel)
                         // )
 
+                        vel = Flags::getFlag("AirVelocity")->as_vec3();
+
                         interface.SetLinearVelocity(body, vel);
 
                         interface.SetGravityFactor(body, 0.f);
+
+                        interface.SetMaxLinearVelocity(body, 1e3f);
                     }
                     else
                     {
@@ -1014,7 +1046,7 @@ void Game::physicsLoop2(std::stop_token stop_token)
                     interface.SetMaxLinearVelocity(body, max(speed, v.Length()));
                 }
 
-                interface.SetGravityFactor(body, 3.f);
+                // interface.SetGravityFactor(body, 3.f);
             }
         });
 

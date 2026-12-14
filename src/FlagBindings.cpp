@@ -187,6 +187,13 @@ void FlagOperator::BindAll()
     ;
 
     VulpineBind<FlagOperator>
+        ::Binder<TimedValue<bool>>()
+            .member<bool>("get", [](TimedValue<bool> *g){return (bool *)&g->get();})
+            .virtualMember<float>("timeSinceChange", [](TimedValue<bool>*g){return g->timeSinceChange();})
+            .virtualMember<float>("previousTimeSinceChange", [](TimedValue<bool> *g){return g->previousTimeSinceChange();})
+    ;
+
+    VulpineBind<FlagOperator>
         ::Binder<HardGoal<bool>>()
             .member<bool>("goal", [](HardGoal<bool> *g){return (bool *)&g->getGoal();})
             .member<bool>("current", [](HardGoal<bool> *g){return (bool *)&g->getCurrent();})

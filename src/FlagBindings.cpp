@@ -265,7 +265,7 @@ void FlagOperator::BindAll()
 
     VulpineBind<FlagOperator>
         ::Binder<EntityRef>(FlagOperator(FlagData::ENTITY))
-            .member<std::string>("name", [](EntityRef *e){return e and e->get() and e->get()->has<EntityInfos>() ? &e->get()->comp<EntityInfos>().name : nullptr;})
+            .member<std::string>("name", [](EntityRef *e){return e and e->get() ? &e->get()->comp<EntityInfos>().name : nullptr;})
             .componentCategory(ENTITY_LIST)
             .componentCategory(DATA_DYNAMIC)  
             .componentCategory(DATA_HIERARCHY)
@@ -287,4 +287,9 @@ void FlagOperator::BindAll()
             .component(Gauges)
             .component(Target)
     ;
+}
+
+const char* getEntityName(const EntityRef& ent)
+{
+    return ent->comp<EntityInfos>().name.c_str();
 }

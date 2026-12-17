@@ -230,10 +230,8 @@ float updateStep(JPH::BodyInterface& bi, JPH::BodyID body, bool canStart, bool a
         return 0.f;
     }
 
-    // gravity is applied before the position update, so it has to be countered
     const float riseSpeed = VulpineNav::NavServer::kHumanoidStepHeight / kStepRiseTime;
-    const float gravity = -JoltVulpine::jPhysicsSystem->GetGravity().GetY() * bi.GetGravityFactor(body);
-    return min(remaining / dt, riseSpeed) + gravity * dt;
+    return min(remaining / dt, riseSpeed);
 }
 
 bool isStepping(JPH::BodyID body) { return activeSteps.count(body.GetIndexAndSequenceNumber()) != 0; }
@@ -456,7 +454,7 @@ void Game::physicsLoop2(std::stop_token stop_token)
         JoltVulpine::jPhysicsSystem->Update(globals.simulationTime.speed/JoltVulpine::physicsTicks.freq, cCollisionSteps, &temp_allocator, &job_system);
         JoltVulpine::physicsWorldUpdateTimer.stop();
 
-        Flags::getFlag("PhysicsDelta") = 1.f/JoltVulpine::physicsTicks.freq;
+        Flags::getFlag("PhysicsDelta") = globals.simulationTime.speed / JoltVulpine::physicsTicks.freq;
         
         /* ........ POST PHYSIC UPDATE SYSTEMS ........ */
 
@@ -523,6 +521,8 @@ void Game::physicsLoop2(std::stop_token stop_token)
         System<ComplexMovements, Movement, JoltBody, State3D>([&](Entity &e, ComplexMovements &move, Movement &depl, JoltBody &body, State3D &state)
         {
             auto &interface = JoltVulpine::jPhysicsSystem->GetBodyInterface();
+            
+            Flags::getFlag("ectx") = getRef(e);
 
             /*
                 initialazing jump
@@ -530,35 +530,13 @@ void Game::physicsLoop2(std::stop_token stop_token)
             if(move.jump.getGoal() and depl.grounded.get() and depl.grounded.timeSinceChange() > 0.25 and not move.jump.getCurrent())
             {
                 Vvec3 angularVel = interface.GetAngularVelocity(body);
-                // WARNING_MESSAGE(
-                //     "JUMP", 
-                //     PRINTVAR(move.jump.getCurrent()), 
-                //     PRINTVAR(depl.grounded.get()), 
-                //     PRINTVAR(depl.grounded.timeSinceChange()), 
-                //     PRINTVAR(JoltVulpine::physicsTimer.getUpdateCounter()),
-                //     PRINTVAR(angularVel)
-                // )
-
                 move.jump.acceptGoal();
                 move.jump.setGoal(false);
-                // interface.SetLinearVelocity(body, Vvec3(depl.direction.current * min(depl.speed.current, 2.f)));
-                // interface.AddForce(body, Vvec3(0, 1e6f * accSpeedFactor, 0));
-                
-                
                 interface.SetMaxLinearVelocity(body, 1e3f);
-
-                // vec3 vel = normalize(vec3(
-                //     depl.direction.current.x*depl.speed.current,
-                //     10.f,
-                //     depl.direction.current.z*depl.speed.current
-                // ))*10.f
-                // ;
-
-                //  interface.SetLinearVelocity(body, Vvec3(vel));
-
-                interface.SetLinearVelocity(body, Vvec3(Vvec3(0, 10.f, 0) + Vvec3(vec3(1, 0, 1)*depl.direction.current*depl.speed.current)));
                 
-                // interface.SetLinearVelocity(body, Vvec3(Vvec3(0, 10.f, 0)));
+                interface.SetLinearVelocity(body, Vvec3(Flags::getFlag("JumpVelocity")->as_vec3()));
+
+                // interface.SetLinearVelocity(body, Vvec3(Vvec3(0, 10.f, 0) + Vvec3(vec3(1, 0, 1)*depl.direction.current*depl.speed.current)));
             }
 
             /*
@@ -630,7 +608,7 @@ void Game::physicsLoop2(std::stop_token stop_token)
             /*
                 initialazing climb
             */
-            if(!move.climb.getCurrent() and move.climb.getGoal() and move.climb.timeSinceGoalChange() < 0.1f)
+            if(!move.climb.getCurrent() and move.climb.getGoal() and move.climb.timeSinceGoalChange() < 10.f and distance(move.closestSurface.y, state.position.y) > 0.5f)
             {
                 move.climb.acceptGoal();
                 move.climb.setGoal(false);
@@ -838,136 +816,98 @@ void Game::physicsLoop2(std::stop_token stop_token)
             // );
         });
 
+        /*
+            Setting Grounded, Velocity and Stepping
+        */
         pruneSteps();
-        System<Movement, JoltBody>([&](Entity &e, Movement &depl, JoltBody &body)
+        System<Movement, JoltBody>([&](Entity &e, Movement &mov, JoltBody &body)
         {
-            if(!body.IsInvalid())
+            if(body.IsInvalid())
+                return;
+
+            Flags::getFlag("ectx") = getRef(e);
+
+            Vvec3 vel = JoltVulpine::jPhysicsSystem->GetBodyInterface().GetLinearVelocity(body);
+
+            mov.speed.current = glm::length(vec3(vel));
+            mov.direction.current = mov.speed.current > 0.01f ? vel/mov.speed.current : vec3(0);
+
+            const bool stepping = isStepping(body);
+
+            class GroundDetector : public JPH::CollideShapeCollector
             {
-                Flags::getFlag("ectx") = getRef(e);
+            public:
+                GroundDetector(){};
 
-                Vvec3 vel = JoltVulpine::jPhysicsSystem->GetBodyInterface().GetLinearVelocity(body);
-                
-                auto &depl = e.comp<Movement>();
+                vec3 best = vec3(0, -1, 0);
+                bool good = false;
 
-                depl.speed.current = glm::length(vec3(vel));
-
-                if(depl.speed.current > 0.01f)
+                void AddHit(const ResultType& hit) override
                 {
-                    depl.direction.current = normalize(vel);
+                    JPH::BodyLockRead lock(JoltVulpine::jPhysicsSystem->GetBodyLockInterface(), hit.mBodyID2);
+                    if(lock.Succeeded())
+                    {
+                        Vvec3 normal = lock.GetBody().GetWorldSpaceSurfaceNormal(hit.mSubShapeID2, hit.mContactPointOn2);
+                        if(normal.y > 0.75)
+                        {
+                            if(normal.y > best.y)
+                                best = normal;
+    
+                            good = true;
+                        }
+                    }
                 }
-                else
-                {
-                    depl.direction.current = vec3(0, 0, 0);
-                }
+            };
+            GroundDetector ioCollector;
+            JoltVulpine::EnvironementCollideFilter layerFilter;
+            JoltVulpine::BodyExcludeFilter bodyFilter(body);
 
-                const bool stepping = isStepping(body);
+            JPH::CollideShapeSettings inCollideShapeSettings;
 
-                JPH::RRayCast ray;
-                
-                ray.mOrigin = 
-                    e.has<State3D>() ? 
+            JoltVulpine::jPhysicsSystem->GetNarrowPhaseQuery().CollideShape(
+                JoltVulpine::jPhysicsSystem->GetBodyInterface().GetShape(body), 
+                Vvec3(1),
+                JoltVulpine::jPhysicsSystem->GetBodyInterface().GetCenterOfMassTransform(body), 
+                inCollideShapeSettings, 
+                Vvec3(0), 
+                ioCollector,
+                JPH::BroadPhaseLayerFilter(),
+                JoltVulpine::EnvironementCollideFilter(),
+                JoltVulpine::BodyExcludeFilter(body)
+            );
+            
+            if(ioCollector.good)
+            {
+                mov.groundNormal = ioCollector.best;
+                mov.lastGroundPosition = e.has<State3D>() ? 
                     Vvec3(e.comp<State3D>().position) : 
-                    Vvec3(JoltVulpine::jPhysicsSystem->GetBodyInterface().GetPosition(body))
-                ;
-
-                float offset = 0.25;
-                ray.mOrigin += Vvec3(0, offset, 0);
-
-                ray.mDirection = Vvec3(0, -1, 0);
-
-                JPH::RayCastResult result;
-
-                bool hit = JoltVulpine::jPhysicsSystem->GetNarrowPhaseQuery().CastRay(
-                    ray, 
-                    result,
-                    JPH::BroadPhaseLayerFilter(),
-                    JoltVulpine::EnvironementCollideFilter(),
-                    JoltVulpine::BodyExcludeFilter(body)
-                );
-
-                float staminaSlowness = 1.f;
-
-                float depDotNormal = 0.f;
-                float slopeDir = 0.f;
-
-                // depl.grounded.set(true);
-
-                if(!hit || result.mBodyID.IsInvalid())
-                {
-                    depl.grounded.set(stepping);
-                    // ERROR_MESSAGE("NO GROUND ", JoltVulpine::physicsTimer.getUpdateCounter())
-                }
-                else
-                {
-                    Vvec3 normal(0, 1, 0);
-                    {
-                        JPH::BodyLockRead lock(JoltVulpine::jPhysicsSystem->GetBodyLockInterface(), result.mBodyID);
-                        if(lock.Succeeded())
-                            normal = lock.GetBody().GetWorldSpaceSurfaceNormal(result.mSubShapeID2, ray.GetPointOnRay(result.mFraction));
-                    }
-
-                    depl.groundNormal = normal;
-
-                    slopeDir = normal.y;
-
-                    const float tresholdAirborn = 0.60;
-                    const float tresholdSlowed = 0.99;
-
-                    depl.grounded.set(stepping || result.mFraction < offset+0.25f);
-
-                    if(e.has<Gauges>())
-                    {
-                        staminaSlowness = smoothstep(0.f, 0.1f, e.comp<Gauges>().stamina.getFraction());
-                    }
-
-                    constexpr float bias = 1e-4;
-                    if((abs(normal.x) > bias or abs(normal.z) > bias) and (abs(depl.direction.current.x) > bias or abs(depl.direction.current.z) > bias))
-                    {
-                        vec2 normal2D = normalize(vec2(normal.x, normal.z));
-                        vec2 depl2D = normalize(vec2(depl.direction.current.x, depl.direction.current.z));
-                        depDotNormal = dot(normal2D, depl2D);
-                    }
-
-                    // NOTIF_MESSAGE(
-                    //     PRINTVAR(tresholdAirborn),
-                    //     PRINTVAR(tresholdSlowed),
-                    //     PRINTVAR(slopeSlowness),
-                    //     PRINTVAR(normal.y)
-                    // )
-                }
-
-                auto &interface = JoltVulpine::jPhysicsSystem->GetBodyInterface();
-
-                float speed = mix(depl.walkSpeed, depl.speed.goal, staminaSlowness);
-
-                bool inJump = e.has<ComplexMovements>() and e.comp<ComplexMovements>().jump.getCurrent();
-
-                // NOTIF_MESSAGE(PRINTVAR(e.has<ComplexMovements>()), PRINTVAR(e.comp<ComplexMovements>().jump.getCurrent()))
-
-                bool inClimb = e.has<ComplexMovements>() and e.comp<ComplexMovements>().climb.getCurrent();
-
-                const float stepVy = updateStep(
-                    interface, body,
-                    depl.grounded.get() and depl.speed.goal > 0.f,
-                    inJump or inClimb,
-                    depl.direction.goal,
-                    globals.simulationTime.speed / JoltVulpine::physicsTicks.freq
-                );
-
-                Vvec3 velocity = Flags::getFlag("Velocity")->as_vec3();
-                interface.SetLinearVelocity(body, velocity);
-                interface.SetMaxLinearVelocity(body, length(vec3(velocity)));
-                
-                if(stepVy > 0.f)
-                {
-                    JPH::Vec3 v = interface.GetLinearVelocity(body);
-                    v.SetY(stepVy);
-                    interface.SetLinearVelocity(body, v);
-                    interface.SetMaxLinearVelocity(body, max(speed, v.Length()));
-                }
-
-                interface.SetGravityFactor(body, 0.f);
+                    Vvec3(JoltVulpine::jPhysicsSystem->GetBodyInterface().GetPosition(body));
             }
+            
+            Flags::getFlag("GroundIntersection") = stepping or ioCollector.good;
+
+            mov.grounded.set(Flags::getFlag("SetGrounded"));
+
+            auto &interface = JoltVulpine::jPhysicsSystem->GetBodyInterface();
+
+            bool inJump = e.has<ComplexMovements>() and e.comp<ComplexMovements>().jump.getCurrent();
+            bool inClimb = e.has<ComplexMovements>() and e.comp<ComplexMovements>().climb.getCurrent();
+
+            Vvec3 velocity = Flags::getFlag("Velocity")->as_vec3();
+
+            const float stepVy = updateStep(
+                interface, body,
+                mov.grounded.get() and mov.speed.goal > 0.f,
+                inJump or inClimb,
+                mov.direction.goal,
+                globals.simulationTime.speed / JoltVulpine::physicsTicks.freq
+            );
+
+            velocity.y = stepVy > 0.f ? stepVy : velocity.y;
+
+            interface.SetLinearVelocity(body, velocity);
+            interface.SetMaxLinearVelocity(body, length(vec3(velocity)));
+            interface.SetGravityFactor(body, 0.f);
         });
 
         JoltVulpine::physicsSystemsTimer.stop();

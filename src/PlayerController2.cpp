@@ -267,13 +267,7 @@ void PlayerController2::init()
         InputManager::addEventInput(
             "climb", GLFW_KEY_E, 0, GLFW_PRESS, [&]() {
                 auto &move = GG::playerEntity->comp<ComplexMovements>();
-                auto &depl = GG::playerEntity->comp<Movement>();
-                auto &state = GG::playerEntity->comp<State3D>();
-
-                if(distance(move.closestSurface.y, state.position.y) > 0.5f)
-                {
-                    move.climb.setGoal(true);
-                }
+                move.climb.setGoal(true);
             },
             isControllerActive, false)
     );    

@@ -99,3 +99,37 @@ package-all-plateforms :
 	rm -rf "Public Release/Sanctia Linux/Import"
 	cd "Public Release" && zip -r "Sanctia Linux.zip" "Sanctia Linux/"
 	cd "Public Release" && zip -r "Sanctia Windows.zip" "Sanctia Windows/"
+
+
+# ====== Sanitizer stuff ======
+SAN_FLAGS = -g -O1 -fno-omit-frame-pointer -DSANCTIA_DEBUG
+SAN_LOGS = $(CURDIR)/sanitizer-logs
+
+build-asan :
+	@$(MAKE) -C ./Engine game $(MAKE_FLAGS_DEBUG) $(MAKE_PARALLEL) GEXEC="$(GEXEC_DEBUG)_ASAN" OPTFLAGS="$(SAN_FLAGS) -fsanitize=address,undefined"
+
+build-tsan :
+	@$(MAKE) -C ./Engine game $(MAKE_FLAGS_DEBUG) $(MAKE_PARALLEL) GEXEC="$(GEXEC_DEBUG)_TSAN" OPTFLAGS="$(SAN_FLAGS) -fsanitize=thread"
+
+run-asan :
+	cd Sanctia-Release && LD_LIBRARY_PATH=$$PWD/lib ASAN_OPTIONS=detect_leaks=0 UBSAN_OPTIONS=print_stacktrace=1 ./$(GEXEC_DEBUG)_ASAN
+
+run-tsan :
+	cd Sanctia-Release && LD_LIBRARY_PATH=$$PWD/lib TSAN_OPTIONS=second_deadlock_stack=1 ./$(GEXEC_DEBUG)_TSAN
+
+
+sanitize :
+	@mkdir -p $(SAN_LOGS) && rm -f $(SAN_LOGS)/*
+	@$(MAKE) --no-print-directory clean
+	@$(MAKE) --no-print-directory build-asan
+	-cd Sanctia-Release && LD_LIBRARY_PATH=$$PWD/lib \
+		ASAN_OPTIONS=detect_leaks=0:log_path=$(SAN_LOGS)/asan \
+		UBSAN_OPTIONS=print_stacktrace=1:log_path=$(SAN_LOGS)/ubsan \
+		./$(GEXEC_DEBUG)_ASAN > $(SAN_LOGS)/asan-stdout.txt 2>&1
+	@$(MAKE) --no-print-directory clean
+	@$(MAKE) --no-print-directory build-tsan
+	-cd Sanctia-Release && LD_LIBRARY_PATH=$$PWD/lib \
+		TSAN_OPTIONS=second_deadlock_stack=1:log_path=$(SAN_LOGS)/tsan \
+		./$(GEXEC_DEBUG)_TSAN > $(SAN_LOGS)/tsan-stdout.txt 2>&1
+	@$(MAKE) --no-print-directory clean
+	@ls $(SAN_LOGS)

@@ -190,7 +190,7 @@ void TestLogicBlocks()
     */
 
     // constexpr int N = 1e6;
-    // BenchTimer timer("Logic Block Parsing Benchmark");
+    // BenchTimer timer("VulpineScript Parsing Benchmark");
     // int acctmp = 0;
     // for (int i = 0; i < N; i++)
     // {
@@ -369,7 +369,7 @@ void Apps::LunaTesting::init()
     BenchTimer fallbackCatchTimer;
     BenchTimer chainedFallbackTimer;
     BenchTimer castTimer;
-    LogicBlock::ContextScope scope({{"bench_target", GG::playerEntity}});
+    VulpineScript::ContextScope scope({{"bench_target", GG::playerEntity}});
 
     constexpr size_t N = 2e5;
 
@@ -448,7 +448,7 @@ void Apps::LunaTesting::init()
 
         cppContextTimer.start();
         {
-            LogicBlock::ContextScope s(*GG::playerEntity);
+            VulpineScript::ContextScope s(*GG::playerEntity);
             buffer += Flags::flag("context_under")->as_bool();
         }
         cppContextTimer.stop();
@@ -480,7 +480,7 @@ void Apps::LunaTesting::init()
 
     Logger::info("cpp function: ", simpleCPPTimer.getElapsedTime() * 1000.0f, "ms");
 
-    Logger::info("nested logic block: ", nestedTimer.getElapsedTime() * 1000.0f, "ms");
+    Logger::info("nested VulpineScript: ", nestedTimer.getElapsedTime() * 1000.0f, "ms");
     Logger::info("nested script: ", nestedScriptTimer.getElapsedTime() * 1000.0f, "ms");
     Logger::info("nested script (single script flag): ", nestedScriptTimer2.getElapsedTime() * 1000.0f, "ms");
 

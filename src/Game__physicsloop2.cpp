@@ -825,8 +825,8 @@ void Game::physicsLoop2(std::stop_token stop_token)
         {
             if(!body.IsInvalid())
             {
-                LogicBlock::ContextScope s({ { "ectx", e }, {"ectx2", e} });
-                LogicBlock::ContextScope s2({ { "ectx3", e } });
+                VulpineScript::ContextScope s({ { "ectx", e }, {"ectx2", e} });
+                VulpineScript::ContextScope s2({ { "ectx3", e } });
 
                 Vvec3 vel = JoltVulpine::jPhysicsSystem->GetBodyInterface().GetLinearVelocity(body);
                 

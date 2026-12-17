@@ -33,7 +33,7 @@ int main()
 
     // loadAllModdedAssetsInfos("data");
     // loadAllModdedAssetsInfos("shader");
-    LogicBlock::registerAllFunctions();
+    VulpineScript::registerAllFunctions();
     FlagOperator::BindAll();
     loadAllModdedAssetsInfos("./");
 

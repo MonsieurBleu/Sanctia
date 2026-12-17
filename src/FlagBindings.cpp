@@ -289,7 +289,13 @@ void FlagOperator::BindAll()
     ;
 }
 
-const char* getEntityName(const EntityRef& ent)
+EntityRef entityRef(Entity& ent)
+{
+    // TODO: if no shared_ptr, return null
+    return ent.weak_from_this().lock();
+}
+
+const char* getEntityName(EntityRef ent)
 {
     return ent->comp<EntityInfos>().name.c_str();
 }

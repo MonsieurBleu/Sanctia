@@ -41,24 +41,6 @@
 
 // JPH::AssertFailedFunction JPH::AssertFailed;
 
-EntityRef getRef(Entity &e)
-{
-    if(
-        !e.has<EntityGroupInfo>() or
-        !e.comp<EntityGroupInfo>().parent or 
-        !e.comp<EntityGroupInfo>().parent->has<EntityGroupInfo>() or
-        e.comp<EntityGroupInfo>().parent->comp<EntityGroupInfo>().children.empty()
-    )
-        return nullptr;
-
-    for(auto i : e.comp<EntityGroupInfo>().parent->comp<EntityGroupInfo>().children)
-        if(*i == e)
-            return i;
-
-    return nullptr;
-}
-
-
 namespace
 {
 // what the climb probe may climb onto: not ourselves, nothing dynamic
@@ -843,7 +825,8 @@ void Game::physicsLoop2(std::stop_token stop_token)
         {
             if(!body.IsInvalid())
             {
-                Flags::getFlag("ectx") = getRef(e);
+                LogicBlock::ContextScope s({ { "ectx", e }, {"ectx2", e} });
+                LogicBlock::ContextScope s2({ { "ectx3", e } });
 
                 Vvec3 vel = JoltVulpine::jPhysicsSystem->GetBodyInterface().GetLinearVelocity(body);
                 

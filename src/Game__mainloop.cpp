@@ -560,8 +560,8 @@ void Game::mainloop()
                 [&](Entity *e, float v)
                 {
                     // paintShaderPass.enableBloom = !paintShaderPass.enableBloom;
-                    bool &b = ((BoolFlag *)Loader<Flag>::get("FancyLighting").flag.get())->value;
-                    b = !b;
+                    Flag& flag = Loader<Flag>::get("FancyLighting");
+                    flag = !flag->as_bool();
                 },
                 [&](Entity *e)
                 {

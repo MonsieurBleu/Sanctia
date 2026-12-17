@@ -866,7 +866,7 @@ void Game::physicsLoop2(std::stop_token stop_token)
                     Vvec3(JoltVulpine::jPhysicsSystem->GetBodyInterface().GetPosition(body));
             }
             
-            Flags::getFlag("GroundIntersection") = stepping or ioCollector.good;
+            mov.groundCollision.set(stepping or ioCollector.good);
 
             mov.grounded.set(Flags::getFlag("SetGrounded"));
 

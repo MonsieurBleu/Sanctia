@@ -33,6 +33,7 @@ obj/*.obj
 
 .vscode
 .clangd
+compile_flags.txt
 
 Game
 .gdb_history

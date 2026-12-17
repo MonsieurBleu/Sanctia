@@ -2473,9 +2473,9 @@ EntityRef Apps::WorldEditorApp::UImenu()
                                     // auto &f = Loader<Flag>::get(i.cond);
                                     auto &f = Loader<Flags>::get("World").getFlagLocal(i.cond);
 
-                                    if(f->isLogicBlock)
-                                        name = U"Inline Logic BLock";
-                                    else if(f->isScripted)
+                                    if(f->isScript)
+                                        name = U"Inline VulpineScript";
+                                    else if(f->isLua)
                                         name = U"Lua Scirpt";
                                     else
                                         name = U"Save File Constant";
@@ -2497,10 +2497,10 @@ EntityRef Apps::WorldEditorApp::UImenu()
                             // auto &f = Loader<Flag>::get(i.cond);
                             auto &f = Loader<Flags>::get("World").getFlagLocal(i.cond);
 
-                            if(f->isLogicBlock)
-                                name = UFTconvert.from_bytes(((LogicFlag*)f.flag.get())->getLogicBlock());
-                            else if(f->isScripted)
-                                name = UFTconvert.from_bytes(((ScriptFlagBase*)f.flag.get())->luaScriptName);
+                            if(f->isScript)
+                                name = UFTconvert.from_bytes(((ScriptFlag*)f.flag.get())->getSource());
+                            else if(f->isLua)
+                                name = UFTconvert.from_bytes(((LuaFlagBase*)f.flag.get())->luaScriptName);
                             else
                                 name = UFTconvert.from_bytes(f->as_string());
 

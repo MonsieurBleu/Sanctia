@@ -292,7 +292,7 @@ void Game::init(int paramSample)
     // BenchTimer declarationsDumpTimer("declarationsDumpTimer");
     // declarationsDumpTimer.start();
     nlohmann::json j;
-    LogicBlock::dumpDeclarations(j);
+    VulpineScript::dumpDeclarations(j);
     std::ofstream("vflags.json") << j.dump(2);
     // declarationsDumpTimer.stop();
     // Logger::debug(declarationsDumpTimer);

@@ -67,14 +67,16 @@ Apps::LunaTesting::LunaTesting() : SubApps("Luna Testing")
                 ComponentModularity::removeChild(*appRoot, GG::playerEntity);
 
                 GG::playerEntity = EntityRef();
+                Flags::flag("player_ent") = GG::playerEntity;
 
                 GG::ManageEntityGarbage__WithPhysics();
 
                 App::setController(&spectator);
             }
-            else if (globals.getController() == &spectator && GG::playerEntity)
+            else if (globals.getController() == &spectator)
             {
                 GG::playerEntity = spawnEntityToParent("Jolt Player", *appRoot, HierarchyState3D({.position = globals.currentCamera->getPosition() - vec3(0, 1.5, 0)}));
+                Flags::flag("player_ent") = GG::playerEntity;
 
                 App::setController(&playerControl);
             }
@@ -188,7 +190,7 @@ void TestLogicBlocks()
     */
 
     // constexpr int N = 1e6;
-    // BenchTimer timer("Logic Block Parsing Benchmark");
+    // BenchTimer timer("VulpineScript Parsing Benchmark");
     // int acctmp = 0;
     // for (int i = 0; i < N; i++)
     // {
@@ -358,7 +360,16 @@ void Apps::LunaTesting::init()
 
     BenchTimer vectorTimer;
     BenchTimer entityTimer;
-    Flags::flag("bench_target") = GG::playerEntity;
+
+    BenchTimer accessTimer;
+    BenchTimer contextTimer;
+    BenchTimer namedContextTimer;
+    BenchTimer cppContextTimer;
+    BenchTimer fallbackPassTimer;
+    BenchTimer fallbackCatchTimer;
+    BenchTimer chainedFallbackTimer;
+    BenchTimer castTimer;
+    VulpineScript::ContextScope scope({{"bench_target", GG::playerEntity}});
 
     constexpr size_t N = 2e5;
 
@@ -422,6 +433,41 @@ void Apps::LunaTesting::init()
         entityTimer.start();
         buffer += Flags::flag("entity expression")->as_float();
         entityTimer.stop();
+
+        accessTimer.start();
+        buffer += Flags::flag("access expression")->as_float();
+        accessTimer.stop();
+
+        contextTimer.start();
+        buffer += Flags::flag("context expression")->as_bool();
+        contextTimer.stop();
+
+        namedContextTimer.start();
+        buffer += Flags::flag("named context expression")->as_float();
+        namedContextTimer.stop();
+
+        cppContextTimer.start();
+        {
+            VulpineScript::ContextScope s(*GG::playerEntity);
+            buffer += Flags::flag("context_under")->as_bool();
+        }
+        cppContextTimer.stop();
+
+        fallbackPassTimer.start();
+        buffer += Flags::flag("fallback pass expression")->as_float();
+        fallbackPassTimer.stop();
+
+        fallbackCatchTimer.start();
+        buffer += Flags::flag("fallback catch expression")->as_float();
+        fallbackCatchTimer.stop();
+
+        chainedFallbackTimer.start();
+        buffer += Flags::flag("chained fallback expression")->as_float();
+        chainedFallbackTimer.stop();
+
+        castTimer.start();
+        buffer += Flags::flag("cast expression")->as_int();
+        castTimer.stop();
     }
 
 
@@ -434,7 +480,7 @@ void Apps::LunaTesting::init()
 
     Logger::info("cpp function: ", simpleCPPTimer.getElapsedTime() * 1000.0f, "ms");
 
-    Logger::info("nested logic block: ", nestedTimer.getElapsedTime() * 1000.0f, "ms");
+    Logger::info("nested VulpineScript: ", nestedTimer.getElapsedTime() * 1000.0f, "ms");
     Logger::info("nested script: ", nestedScriptTimer.getElapsedTime() * 1000.0f, "ms");
     Logger::info("nested script (single script flag): ", nestedScriptTimer2.getElapsedTime() * 1000.0f, "ms");
 
@@ -444,10 +490,21 @@ void Apps::LunaTesting::init()
     Logger::info("simple operation, 6 non-native hooks: ", logicChainTimer.getElapsedTime() * 1000.0f, "ms");
     Logger::info("vec3/quat expression (vec3 logic flag): ", vectorTimer.getElapsedTime() * 1000.0f, "ms");
     Logger::info("entity check + vec3 distance (float logic flag): ", entityTimer.getElapsedTime() * 1000.0f, "ms");
+    Logger::info("member access on a context: ", accessTimer.getElapsedTime() * 1000.0f, "ms");
+    Logger::info("[~bench_target](logic flag): ", contextTimer.getElapsedTime() * 1000.0f, "ms");
+    Logger::info("named context + access: ", namedContextTimer.getElapsedTime() * 1000.0f, "ms");
+    Logger::info("C++ ContextScope(Entity&) + logic flag: ", cppContextTimer.getElapsedTime() * 1000.0f, "ms");
+    Logger::info("?? not taken: ", fallbackPassTimer.getElapsedTime() * 1000.0f, "ms");
+    Logger::info("?? catching a missing flag: ", fallbackCatchTimer.getElapsedTime() * 1000.0f, "ms");
+    Logger::info("?. chain: ", chainedFallbackTimer.getElapsedTime() * 1000.0f, "ms");
+    Logger::info("int() cast: ", castTimer.getElapsedTime() * 1000.0f, "ms");
 
     Logger::info("test no value: ", Flags::flag("test no value")->as_string());
     Logger::info("test8: ", Flags::flag("test8")->as_string());
     Logger::info("test9: ", Flags::flag("test9")->as_string());
+    // Logger::info("AirVelocity: ", Flags::flag("AirVelocity")->as_string());
+
+    Flags::flag("player_ent") = GG::playerEntity;
 }
 
 
@@ -469,6 +526,8 @@ void Apps::LunaTesting::update()
     // }
 
     // GG::draw->drawBoxes(boxes, 0.0f, ModelState3D(), "#ff00ff"_rgb);
+
+    // Logger::debug(Flags::flag("test12")->as_string());
 
     if (globals.getController() == &playerControl && GG::playerEntity)
         prevPlayerPosition = GG::playerEntity->comp<State3D>().position;
@@ -511,6 +570,7 @@ void Apps::LunaTesting::clean()
 
     appRoot = EntityRef();
     GG::playerEntity = EntityRef();
+    Flags::flag("player_ent") = GG::playerEntity;
 
 
     App::setController(nullptr);
@@ -522,5 +582,6 @@ void Apps::LunaTesting::clean()
     WorldEnvironementGenerator::clear();
 
     GG::sun->shadowCameraSize = vec2(0, 0);
+
 }
 
